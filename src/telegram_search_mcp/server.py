@@ -100,6 +100,8 @@ def create_server(backend: TelegramBackend, *, enable_sending: bool = False,
             "On an uncertain outcome, use get_edit_status with the same edit_id; never prepare a replacement retry. "
             "Pin or unpin only an explicitly instructed exact chat/message pair. Use one UUID operation_id "
             "and get_pin_status after uncertainty; never replace the ID to retry. Pinning preserves other pins. "
+            "Add a checkmark reaction only when authorized by the owner for the exact message. "
+            "Use the same operation_id with telegram_get_reaction_status after uncertainty. "
             "Upgrade an ordinary group only on the owner's explicit selection and instruction. "
             "Prepare the exact group, review the returned target and migration notice, then apply the same operation_id. "
             "Migration requires group owner rights, creates a new supergroup/chat ID and deactivates the old group. "
@@ -449,6 +451,8 @@ def create_server(backend: TelegramBackend, *, enable_sending: bool = False,
     register_account_info(mcp, backend)
     from .pinning_tools import register as register_pins
     register_pins(mcp, backend, enable_pinning=enable_pinning)
+    from .reaction_tools import register as register_reactions
+    register_reactions(mcp, backend)
     from .group_upgrade_tools import register as register_group_upgrades
     register_group_upgrades(mcp, backend, enable_group_upgrades=enable_group_upgrades)
     return mcp

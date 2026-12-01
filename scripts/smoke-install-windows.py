@@ -151,6 +151,7 @@ async def main():
             'telegram_get_public_search_quota',
             'telegram_get_me', 'telegram_get_pin_info', 'telegram_get_pin_status',
             'telegram_get_group_upgrade_status',
+            'telegram_react_to_message', 'telegram_get_reaction_status',
         }
         sending = sys.argv[2] in {'sending', 'both', 'all'}
         pinning = sys.argv[2] in {'pinning', 'both', 'all', 'pinning-groups'}
@@ -166,8 +167,9 @@ async def main():
         if groups:
             expected.update({'telegram_prepare_group_upgrade', 'telegram_upgrade_group'})
         assert {tool.name for tool in result.tools} == expected
-        assert len(result.tools) == 19 + (10 if sending else 0) + (2 if pinning else 0) + (2 if groups else 0)
+        assert len(result.tools) == 21 + (10 if sending else 0) + (2 if pinning else 0) + (2 if groups else 0)
         writes = {
+            'telegram_react_to_message',
             'telegram_prepare_message', 'telegram_send_message',
             'telegram_transcribe_voice', 'telegram_download_file',
             'telegram_set_chat_draft',
@@ -320,18 +322,18 @@ def exercise_archive(archive_path: Path, manifest: dict, powershell: Path, check
         configuration = plugin_configuration(marketplace, install, original)
         passed("initial_marketplace_preserves_existing_plugin")
         subprocess.run([str(first_python), "-I", "-c", MCP_DISCOVERY_CHECK, str(configuration), "default"], check=True, timeout=60)
-        passed("initial_mcp_discovery_19_tools")
+        passed("initial_mcp_discovery_21_tools")
         subprocess.run([str(first_python), "-I", "-m", "telegram_search_mcp.cli", "sending", "on"], check=True, timeout=30)
         configuration = plugin_configuration(marketplace, install, original)
         subprocess.run([str(first_python), "-I", "-c", MCP_DISCOVERY_CHECK, str(configuration), "sending"], check=True, timeout=60)
-        passed("sending_mcp_discovery_29_tools")
+        passed("sending_mcp_discovery_31_tools")
         subprocess.run([str(first_python), "-I", "-m", "telegram_search_mcp.cli", "pinning", "on"], check=True, timeout=30)
         subprocess.run([str(first_python), "-I", "-c", MCP_DISCOVERY_CHECK, str(configuration), "both"], check=True, timeout=60)
-        passed("separate_pinning_mcp_discovery_31_tools")
+        passed("separate_pinning_mcp_discovery_33_tools")
         subprocess.run([str(first_python), "-I", "-m", "telegram_search_mcp.cli", "group-upgrades", "on"], check=True, timeout=30)
         configuration = plugin_configuration(marketplace, install, original)
         subprocess.run([str(first_python), "-I", "-c", MCP_DISCOVERY_CHECK, str(configuration), "all"], check=True, timeout=60)
-        passed("separate_group_upgrades_mcp_discovery_33_tools")
+        passed("separate_group_upgrades_mcp_discovery_35_tools")
         update_status = update_preference(install, "off")
         assert update_status["automatic"] is False and update_status["schedule"]["enabled"] is False
         passed("automatic_updates_off_removes_owned_schedule")
@@ -357,18 +359,18 @@ def exercise_archive(archive_path: Path, manifest: dict, powershell: Path, check
         subprocess.run([str(second_python), "-I", "-c", NATIVE_RUNTIME_CHECK, manifest["version"]], check=True, timeout=30)
         passed("reinstalled_pinned_python_package_and_tdlib")
         subprocess.run([str(second_python), "-I", "-c", MCP_DISCOVERY_CHECK, str(configuration), "all"], check=True, timeout=60)
-        passed("reinstall_preserves_all_opt_ins_33_tools")
+        passed("reinstall_preserves_all_opt_ins_35_tools")
         subprocess.run([str(second_python), "-I", "-m", "telegram_search_mcp.cli", "sending", "off"], check=True, timeout=30)
         configuration = plugin_configuration(marketplace, install, original)
         subprocess.run([str(second_python), "-I", "-c", MCP_DISCOVERY_CHECK, str(configuration), "pinning-groups"], check=True, timeout=60)
-        passed("sending_disabled_pinning_and_group_upgrades_preserved_23_tools")
+        passed("sending_disabled_pinning_and_group_upgrades_preserved_25_tools")
         subprocess.run([str(second_python), "-I", "-m", "telegram_search_mcp.cli", "group-upgrades", "off"], check=True, timeout=30)
         configuration = plugin_configuration(marketplace, install, original)
         subprocess.run([str(second_python), "-I", "-c", MCP_DISCOVERY_CHECK, str(configuration), "pinning"], check=True, timeout=60)
-        passed("group_upgrades_disabled_pinning_preserved_21_tools")
+        passed("group_upgrades_disabled_pinning_preserved_23_tools")
         subprocess.run([str(second_python), "-I", "-m", "telegram_search_mcp.cli", "pinning", "off"], check=True, timeout=30)
         subprocess.run([str(second_python), "-I", "-c", MCP_DISCOVERY_CHECK, str(configuration), "default"], check=True, timeout=60)
-        passed("pinning_disabled_mcp_discovery_19_tools")
+        passed("pinning_disabled_mcp_discovery_21_tools")
         update_status = update_preference(install, "on")
         assert update_status["automatic"] is True
         assert update_status["schedule"]["owned"] is True and update_status["schedule"]["enabled"] is True

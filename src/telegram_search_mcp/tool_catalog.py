@@ -1,4 +1,6 @@
 """Canonical advertised tool names for every supported local client/platform."""
+REACTION_TOOLS = ("telegram_react_to_message", "telegram_get_reaction_status")
+
 DEFAULT_TOOLS = (
     "telegram_search_messages",
     "telegram_get_message",
@@ -19,6 +21,7 @@ DEFAULT_TOOLS = (
     "telegram_get_pin_info",
     "telegram_get_pin_status",
     "telegram_get_group_upgrade_status",
+    *REACTION_TOOLS,
 )
 
 GROUP_UPGRADE_TOOLS = (

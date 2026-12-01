@@ -190,8 +190,8 @@ in a new chat. Do not report missing authorization as success.
 - On Windows, check the personal marketplace entry and installed plugin. If the
   app needs a restart, complete everything else and leave one clear instruction:
   restart, enable Telegram MCP, and open a new chat.
-- Perform MCP initialization and `tools/list` when available: **19 tools** by
-  default, **29** if sending was already enabled; **21** with pinning and **31** with sending plus pinning. A separate group-upgrades opt-in adds two, for **33** with all opt-ins. This does not require reading
+- Perform MCP initialization and `tools/list` when available: **21 tools** by
+  default, **31** with sending, **23** with pinning and **33** with sending plus pinning. A separate group-upgrades opt-in adds two, for **35** with all opt-ins. This does not require reading
   messages. Writing a registration file alone does not verify an MCP connection.
 - Check `doctor --connect` after login. Do not run old TDLib against a database
   already upgraded by a newer version. Active service operations must finish

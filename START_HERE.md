@@ -75,8 +75,8 @@ See [installation, authorization, verification, and removal commands](INSTALL_WI
 ## After connecting
 
 Try “Find messages in my Telegram containing …” with a phrase you know.
-The default installation exposes **19 tools** for searching and reading, chat
-navigation, attachments, voice notes, and separate public-post search. Retrieved
+The default installation exposes **21 tools** for searching and reading, chat
+navigation, attachments, voice notes, public-post search, and exact-message ✅ reactions. Retrieved
 messages are shared with the selected AI client. Secret Chats are not supported.
 
 The agent searches your accessible history and subscriptions first. Before each

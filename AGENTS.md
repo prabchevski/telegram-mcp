@@ -89,7 +89,7 @@ Do not change the developer's real Telegram profile, Keychain, client settings, 
 LaunchAgents while implementing repository changes.
 
 - Preserve the original four read tools and their limits; current discovery is
-  19 tools by default (including public quota checks, consented free public posts search, navigation, downloads, voice and group-upgrade status), 29 with sending, forwarding, inline bots and own-message editing; 21 with pinning and 31 with sending plus pinning. A separate group-upgrades opt-in adds two tools, for 33 with all opt-ins.
+  21 tools by default, including exact-message checkmark reactions and status. Sending, forwarding, inline bots and own-message editing bring the count to 31. Pinning brings it to 23, or 33 with sending. A separate group-upgrades opt-in adds two tools, for 35 with all opt-ins.
 - Never add credentials, session databases, runtime data, or installed environments.
 - Keep source archives allowlisted and Python dependencies locked in uv.lock.
 - Keep installed versions separate; resolve current before starting Python.

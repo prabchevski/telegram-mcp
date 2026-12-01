@@ -1,5 +1,14 @@
 # Verification
 
+## Version 0.15.0 — Exact-message checkmark reactions, 2026-12-01
+
+Synthetic Telegram tests exercise standard and custom emoji selection, exact
+account and target binding, preservation of existing reactions, rejection,
+timeout status, restart replay and concurrent clients through the shared
+service. Installed MCP discovery verifies the two tools with 21 tools by default
+and 35 with all existing opt-ins. Installer smoke tests use disposable client
+settings and no Telegram login.
+
 ## Version 0.14.0 — Basic-group upgrades, 2026-11-11
 
 Candidate implementation adds owner-only basic-group migration with a separate
