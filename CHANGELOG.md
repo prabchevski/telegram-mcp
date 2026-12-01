@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.0 — 2026-12-01
+
+- Add `telegram_react_to_message` and `telegram_get_reaction_status` for one ✅
+  reaction on an exact Telegram message. The operation sends no text.
+- Bind operation IDs to the account and message. Replays and status checks
+  cannot dispatch a second reaction.
+- Refresh managed 0.14 client registrations while preserving owner policy.
+  Discovery is 21 by default and 35 with all three existing opt-ins.
+
 ## 0.14.0 — 2026-11-11
 
 - Add owner-only basic-group to supergroup migration behind the separate local

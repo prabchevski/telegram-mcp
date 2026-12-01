@@ -1,6 +1,6 @@
 <div align="center">
 
-# Telegram MCP · 0.14.0
+# Telegram MCP · 0.15.0
 
 **Telegram, connected to your AI workflow.**
 
@@ -71,7 +71,7 @@ Read the [architecture and access boundaries](ARCHITECTURE.md) and the [verifica
 - “Show my unread chats” or “What did we discuss yesterday in this group?”
 - “Save the spreadsheet I received” or “Transcribe this voice message.”
 
-The agent searches your accessible account history and subscriptions first. Before a separate public-post search, it checks the actual remaining free quota, explains any attempt it would consume, and **waits for your permission**. Stars payments are disabled. The tool set exposes 19 tools, including linked-account identity, pin observations and group-upgrade status. Sending adds ten tools; separate pinning and group-upgrade opt-ins each add two. All three opt-ins are off by default. See [public search](#free-public-channel-post-search) and [sending](#optional-text-and-file-sending).
+The agent searches your accessible account history and subscriptions first. Before a separate public-post search, it checks the actual remaining free quota, explains any attempt it would consume, and **waits for your permission**. Stars payments are disabled. The tool set exposes 21 tools, including exact-message ✅ reactions, linked-account identity, pin observations and group-upgrade status. Sending adds ten tools; separate pinning and group-upgrade opt-ins each add two. All three opt-ins are off by default. See [public search](#free-public-channel-post-search) and [sending](#optional-text-and-file-sending).
 
 Automated checks cover the core on macOS, Linux, and Windows Server 2025, as well as installers and MCP connections. Separate installation checks passed on x64 Windows 10 Enterprise Evaluation 22H2 (build 19045.2006) and Windows 11 Enterprise Evaluation 25H2 (build 26200.6584) virtual machines, using a standard user account. These checks verified installation, reinstallation, and MCP discovery; real Telegram login and the selected client's interface remain unverified. Intel macOS builds the pinned TDLib version; automated Mac installation checks run on Apple Silicon. See [VERIFICATION.md](VERIFICATION.md) for the exact coverage and limitations.
 
@@ -259,7 +259,7 @@ accepted it, the result can remain pending and needs manual checking in Telegram
 Protected, self-destructing, and secret-chat messages are excluded. Text is bounded
 to 32,000 characters, with an explicit truncation flag, and is untrusted content.
 
-The tool set contains 19 tools; sending makes 29, pinning makes 21, and sending plus pinning make 31. Group upgrades add two more tools, for 33 with all three opt-ins enabled.
+The tool set contains 21 tools. Sending makes 31, pinning makes 23, and sending plus pinning make 33. Group upgrades add two more tools, for 35 with all three opt-ins enabled.
 Unchanged standard 0.7/0.8/0.9.0 registrations migrate to the new tools while preserving sending preferences.
 Existing managed 0.6.1 installations with daily updates enabled transition automatically:
 the old updater installs the new package, then the next scheduled run (or an earlier
@@ -280,6 +280,21 @@ If 0.6.1 already installed 0.7.0 while retaining its old tool lists, 0.7.0's upd
 stops with `registration_changed` before downloading another package. That stranded
 installation needs the installer once as well. A normally configured 0.7.0 installation
 continues updating automatically.
+
+### Checkmark reactions
+
+`telegram_react_to_message` adds ✅ to one exact native `chat_id` and `message_id`
+under the linked account. It sends no text. Use it only with the owner's
+authorization. Create one UUID in lowercase hexadecimal form as the
+`operation_id` and use `telegram_get_reaction_status` with that same ID after
+a timeout or an unknown result.
+
+The tool uses only ✅ or a Telegram custom emoji whose assigned emoji is exactly
+✅. Custom availability depends on the chat and account. The tool preserves
+any existing reaction by this account and refuses to act as a chat or channel.
+`reacted` requires both a successful Telegram reply and observed selection.
+`unchanged` means the account already selected ✅. If the reply was lost,
+`unknown` can include the state TDLib currently shows.
 
 ### Native runtime upgrade
 

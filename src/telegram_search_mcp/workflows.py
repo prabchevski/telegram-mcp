@@ -5,7 +5,8 @@ WORKFLOW_OPERATIONS = frozenset({"list_chats", "get_chat_history", "search_chat_
     "prepare_message_edit", "edit_message", "get_edit_status",
     "get_me", "get_pin_info", "pin_message", "unpin_message", "get_pin_status",
     "get_inline_bot_results", "prepare_forward", "prepare_inline_message",
-    "prepare_group_upgrade", "upgrade_group", "get_group_upgrade_status"})
+    "prepare_group_upgrade", "upgrade_group", "get_group_upgrade_status",
+    "react_to_message", "get_reaction_status"})
 
 
 def contracts():
@@ -18,6 +19,7 @@ def contracts():
     from .relaying import GetInlineResultsRequest, PrepareForwardRequest, PrepareInlineRequest, InlineResultsResult
     from .models import OutgoingResult
     from .group_upgrades import PrepareGroupUpgradeRequest, GroupUpgradeRequest, GroupUpgradeResult
+    from .reactions import ReactionRequest, ReactionStatusRequest, ReactionResult
     return ({**REQUESTS, "download_file": DownloadRequest, "get_chat_draft": DraftRequest, "set_chat_draft": SetDraftRequest,
              "prepare_message_edit": PrepareEditRequest, "edit_message": EditRequest, "get_edit_status": EditRequest,
              "get_me": MeRequest, "get_pin_info": PinInfoRequest, "pin_message": PinRequest,
@@ -25,7 +27,8 @@ def contracts():
              "get_inline_bot_results": GetInlineResultsRequest, "prepare_forward": PrepareForwardRequest,
              "prepare_inline_message": PrepareInlineRequest,
              "prepare_group_upgrade": PrepareGroupUpgradeRequest,
-             "upgrade_group": GroupUpgradeRequest, "get_group_upgrade_status": GroupUpgradeRequest},
+             "upgrade_group": GroupUpgradeRequest, "get_group_upgrade_status": GroupUpgradeRequest,
+             "react_to_message": ReactionRequest, "get_reaction_status": ReactionStatusRequest},
             {**RESULTS, "download_file": DownloadResult, "get_chat_draft": DraftResult, "set_chat_draft": DraftResult,
              "prepare_message_edit": EditResult, "edit_message": EditResult, "get_edit_status": EditResult,
              "get_me": MeResult, "get_pin_info": PinInfoResult, "pin_message": PinResult,
@@ -33,7 +36,8 @@ def contracts():
              "get_inline_bot_results": InlineResultsResult, "prepare_forward": OutgoingResult,
              "prepare_inline_message": OutgoingResult,
              "prepare_group_upgrade": GroupUpgradeResult,
-             "upgrade_group": GroupUpgradeResult, "get_group_upgrade_status": GroupUpgradeResult})
+             "upgrade_group": GroupUpgradeResult, "get_group_upgrade_status": GroupUpgradeResult,
+             "react_to_message": ReactionResult, "get_reaction_status": ReactionResult})
 
 
 WRITE_OPERATIONS = frozenset({"set_chat_draft", "prepare_message_edit", "edit_message",
@@ -43,6 +47,12 @@ GROUP_UPGRADE_OPERATIONS = frozenset({"prepare_group_upgrade", "upgrade_group"})
 
 
 class WorkflowMethods:
+    async def react_to_message(self, **params) -> dict:
+        return await self._workflow("react_to_message", params)
+
+    async def get_reaction_status(self, **params) -> dict:
+        return await self._workflow("get_reaction_status", params)
+
     async def prepare_group_upgrade(self, **params) -> dict:
         return await self._workflow("prepare_group_upgrade", params)
 
@@ -116,6 +126,14 @@ def execute(backend, session, operation, params):
     from .chat_drafts import current, result, set_draft
     requests, _ = contracts()
     request = requests[operation].model_validate(params)
+    if operation in {"react_to_message", "get_reaction_status"}:
+        from .paths import profile_root
+        from .reactions import MessageReactions
+        if not hasattr(backend, "_message_reactions"):
+            backend._message_reactions = MessageReactions(profile_root(backend.profile) / "message-reactions")
+        if operation == "react_to_message":
+            return backend._message_reactions.react(session, request)
+        return backend._message_reactions.status(session, request.operation_id)
     if operation in GROUP_UPGRADE_OPERATIONS | {"get_group_upgrade_status"}:
         from .group_upgrades import GroupUpgrades
         from .group_upgrade_settings import group_upgrades_enabled
