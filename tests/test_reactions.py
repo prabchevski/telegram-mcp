@@ -14,7 +14,8 @@ from telegram_search_mcp.server import create_server
 from telegram_search_mcp.service_client import SharedTelegramBackend
 from telegram_search_mcp.tdjson import TdlibError
 from telegram_search_mcp.tdlib_backend import TDLibBackend
-from test_service import private_paths, running
+from test_read_service_regressions import private_paths
+from test_service import running
 
 CHAT_ID = -1001234567890
 MESSAGE_ID = 76 << 20
@@ -128,7 +129,7 @@ def test_dispatch_and_same_target_replay(tmp_path, mode):
 def test_already_selected_checkmark_is_unchanged_under_new_id(tmp_path, reaction):
     native = Native()
     native.reactions = [(reaction, True)]
-    assert MessageReactions(tmp_path).react(native, request())["status"] == "unchanged"
+    assert MessageReactions(tmp_path / "reactions").react(native, request())["status"] == "unchanged"
     assert not native.dispatches
 
 
@@ -151,7 +152,7 @@ def test_preflight_sends_nothing_when_checkmark_cannot_be_added(tmp_path, mode):
         native.custom_allowed = mode != "unavailable"
         native.premium = mode != "nonpremium"
         native.custom_stickers = [custom_sticker("✔️")]
-    assert MessageReactions(tmp_path).react(native, request())["status"] == "failed"
+    assert MessageReactions(tmp_path / "reactions").react(native, request())["status"] == "failed"
     assert not native.dispatches
 
 
@@ -172,8 +173,8 @@ def test_timeout_status_reads_exact_target_without_retry(tmp_path):
         raise TimeoutError
 
     native.on_dispatch = lost_reply
-    assert MessageReactions(tmp_path).react(native, spec)["status"] == "unknown"
-    restarted = MessageReactions(tmp_path)
+    assert MessageReactions(tmp_path / "reactions").react(native, spec)["status"] == "unknown"
+    restarted = MessageReactions(tmp_path / "reactions")
     assert restarted.react(native, spec)["status"] == "unknown"
     # A reaction from a different user is insufficient evidence.
     native.reactions = [(STANDARD, False)]
@@ -193,7 +194,7 @@ def test_native_rejection_remains_failed(tmp_path):
         raise TdlibError({"code": 403, "message": "CHAT_WRITE_FORBIDDEN"})
 
     native.on_dispatch = denied
-    store = MessageReactions(tmp_path)
+    store = MessageReactions(tmp_path / "reactions")
     result = store.react(native, spec)
     assert result["error"] == "telegram_refused_reaction"
     assert result["status"] == "failed"
