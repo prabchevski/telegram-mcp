@@ -1,6 +1,6 @@
 <div align="center">
 
-# Telegram MCP · 0.15.0
+# Telegram MCP · 0.15.1
 
 **Telegram, connected to your AI workflow.**
 
@@ -280,6 +280,20 @@ If 0.6.1 already installed 0.7.0 while retaining its old tool lists, 0.7.0's upd
 stops with `registration_changed` before downloading another package. That stranded
 installation needs the installer once as well. A normally configured 0.7.0 installation
 continues updating automatically.
+
+### Secondary Codex configuration on macOS
+
+If a second Codex profile (for example BB) already has this installation's
+`[mcp_servers.telegram_search]` registration, remember that config's absolute path once
+with the installed `tgsearch codex-mirror set /absolute/path/config.toml`.
+Updates and local capability changes synchronize its `enabled_tools` with the
+primary Codex configuration recorded by the installer. Existing secondary
+settings and other sections are preserved. Missing files and registrations are
+reported without creating them. The secondary file must have mode `0600`.
+
+`tgsearch updates status` reports current parity under `codex_mirror`.
+`tgsearch codex-mirror off` stops synchronization without editing the secondary
+file. Codex clients can reload the configuration on their next start.
 
 ### Checkmark reactions
 

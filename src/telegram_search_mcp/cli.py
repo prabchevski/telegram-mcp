@@ -218,7 +218,11 @@ def command_update(args: argparse.Namespace) -> int:
     root = installed_root()
     if root is None:
         raise RuntimeError("Run updates from an installed copy")
-    print(json.dumps(update(root, check_only=args.check), indent=2))
+    result = update(root, check_only=args.check)
+    if not args.check and sys.platform != "win32" and "codex_mirror" in result:
+        from .updater import record_update_status
+        record_update_status(root, result)
+    print(json.dumps(result, indent=2))
     return 0
 
 
@@ -243,9 +247,29 @@ def command_updates(args: argparse.Namespace) -> int:
     if args.action != "status":
         set_enabled(root, args.action == "on")
     receipt = read_receipt(root)
-    print(json.dumps({"automatic": receipt.get("auto_update", False), "channel": "checked-main",
-                      "interval_hours": 24, "revision": receipt.get("revision"), "version": receipt.get("version"),
-                      "notice": read_notice(root), "last_check": read_update_status(root)}, indent=2))
+    from .codex_mirror import status
+    result = {"automatic": receipt.get("auto_update", False), "channel": "checked-main",
+              "interval_hours": 24, "revision": receipt.get("revision"), "version": receipt.get("version"),
+              "notice": read_notice(root), "last_check": read_update_status(root)}
+    mirror = status(root)
+    if mirror is not None:
+        result["codex_mirror"] = mirror
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+def command_codex_mirror(args: argparse.Namespace) -> int:
+    if sys.platform == "win32":
+        raise RuntimeError("The secondary Codex configuration is supported on macOS")
+    from .codex_mirror import configure, status
+    from .launchers import installed_root
+
+    root = installed_root()
+    if root is None:
+        raise RuntimeError("Manage the secondary Codex configuration from an installed copy")
+    if args.action != "status":
+        configure(root, args.path if args.action == "set" else None)
+    print(json.dumps(status(root) or {"status": "not_configured"}))
     return 0
 
 
@@ -319,6 +343,13 @@ def build_parser() -> argparse.ArgumentParser:
     update.set_defaults(handler=command_update)
     updates = commands.add_parser("updates", help="manage daily automatic updates")
     updates.add_argument("action", choices=["status", "on", "off"])
+    mirror = commands.add_parser("codex-mirror", help="synchronize an existing secondary Codex tool allowlist")
+    mirror_actions = mirror.add_subparsers(dest="action", required=True)
+    mirror_actions.add_parser("status", help="inspect current allowlist parity")
+    mirror_actions.add_parser("off", help="stop synchronizing without changing the secondary file")
+    mirror_actions.add_parser("set", help="remember the absolute path of an existing secondary config").add_argument(
+        "path", type=Path)
+    mirror.set_defaults(handler=command_codex_mirror)
     sending = commands.add_parser("sending", help="enable or disable text and file sending locally")
     sending.add_argument("action", choices=["status", "on", "off"])
     sending.set_defaults(handler=command_sending)

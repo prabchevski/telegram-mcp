@@ -54,6 +54,9 @@ def set_pinning(root: Path, enabled: bool) -> None:
         after = (json.dumps({"enabled": enabled}) + "\n").encode()
         atomic_write(path, after, expected=before)
         try:
+            if "codex" not in paths:
+                from .codex_mirror import synchronize
+                synchronize(root)
             if paths:
                 configure("register", clients=list(paths), python=python, paths=paths, install_root=root)
         except BaseException:

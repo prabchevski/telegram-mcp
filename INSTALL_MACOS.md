@@ -86,6 +86,18 @@ For isolated checks, also use absolute `--install-dir`, `--codex-config`, and
 `--skip-system-deps` requires prepare-only and an existing uv; it does not install
 Homebrew packages. Do not enable a real background schedule in development tests.
 
+## Keep a secondary Codex configuration in sync
+
+For a tool such as BB that starts Codex with a separate `CODEX_HOME`, point the
+installed `tgsearch codex-mirror set /absolute/path/config.toml` at that profile's
+existing mode-0600 configuration. The main Codex path stays the path recorded
+by the installer. The secondary path is remembered across versions. Only the
+existing Telegram registration's `enabled_tools` field is edited. If the primary
+registration explicitly disables the server or denies individual tools, the
+secondary is limited to the primary's permitted tools.
+`tgsearch updates status` shows whether the configured file and section were
+found and whether the two allowlists match. See the [README](README.md#secondary-codex-configuration-on-macos).
+
 ## Upgrade old archives and preserve a login
 
 Codex 0.2, Gemini 0.3, and shared 0.4 archives do not contain this updater. Their
