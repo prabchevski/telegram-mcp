@@ -142,7 +142,7 @@ class TdlibSession:
                 self.transport = CtypesTdJsonTransport(log_verbosity=0)
                 from .native_runtime import verify
                 verify(self.transport.library_path)
-                self.client = TdClient(self.transport)
+                self.client = TdClient(self.transport, queue_updates=False)
                 machine = AuthorizationMachine(parameters, SCHEMA)
                 self.authorization = AuthorizationController(self.client, machine)
                 self.authorization.begin()

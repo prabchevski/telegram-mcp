@@ -1,5 +1,10 @@
 # Verification
 
+## Dots feature preview
+
+Run `uv run --frozen pytest tests/test_dots.py` for MCP discovery, subscription verification, signed delivery, retry and rotation, access revocation, and native draft dispatch with a fake TDLib session. Live Dot execution and iPhone sync require the [separate acceptance steps](DOTS.md).
+
+
 ## Version 0.15.1 — Secondary Codex allowlist, 2026-12-02
 
 Tests use disposable Codex configurations to cover additions, removals and a

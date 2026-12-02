@@ -600,7 +600,7 @@ class CtypesTdJsonTransport:
 class TdClient:
     """Correlate asynchronous TDLib responses with ``Future`` objects."""
 
-    def __init__(self, transport: JsonTransport, *, receive_timeout: float = 0.25):
+    def __init__(self, transport: JsonTransport, *, receive_timeout: float = 0.25, queue_updates: bool = True):
         if receive_timeout <= 0:
             raise ValueError("receive_timeout must be positive")
         self.transport = transport
@@ -611,6 +611,7 @@ class TdClient:
         self._pending_lock = threading.Lock()
         self._handlers: list[UpdateHandler] = []
         self._handlers_lock = threading.Lock()
+        self._queue_updates = queue_updates
         self.updates: queue.Queue[JsonObject] = queue.Queue()
         self.handler_errors: queue.Queue[BaseException] = queue.Queue()
         self._running = threading.Event()
@@ -745,7 +746,8 @@ class TdClient:
                 future.set_result(incoming)
             return True
 
-        self.updates.put(incoming)
+        if self._queue_updates:
+            self.updates.put(incoming)
         with self._handlers_lock:
             handlers = tuple(self._handlers)
         for handler in handlers:

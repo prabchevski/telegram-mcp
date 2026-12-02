@@ -1,5 +1,10 @@
 # Changelog
 
+**Unreleased feature preview**
+
+Add an opt-in Dots connector with Streamable HTTP and private tunnel stdio transports, TDLib event subscriptions, scoped history and native reply drafts.
+
+
 ## 0.15.1 — 2026-12-02
 
 - On macOS, optionally synchronize the Telegram MCP tool allowlist into one

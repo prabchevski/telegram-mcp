@@ -23,6 +23,8 @@ Search conversations, work with files and voice, and prepare replies from your o
 
 </div>
 
+**OpenAI Dots (feature preview).** Connect a private Dot to selected chats and save suggested replies as native Telegram drafts. See the [connector setup and acceptance steps](DOTS.md).
+
 | Local session | Sending is opt-in | Release checks |
 | --- | --- | --- |
 | One service on your computer shares a Telegram login across clients and chats. | Sending starts disabled. Prepare messages and edits for review before applying them. | SHA-256 checksums, locked packages, pinned TDLib, and public CI results. |
