@@ -285,6 +285,46 @@ def _prepare(client: str, path: Path, python: str, mode: str, replace_legacy: bo
     return source, output
 
 
+@contextlib.contextmanager
+def config_locks(paths, *, verify: bool = False):
+    """Lock each configuration directory once, including when clients share it."""
+    for path in paths:
+        validate_path(path)
+    with contextlib.ExitStack() as stack:
+        if not verify:
+            for directory in sorted({path.parent for path in paths}):
+                directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+                lock = directory / ".telegram-search-registration.lock"
+                validate_path(lock)
+                descriptor = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+                handle = stack.enter_context(os.fdopen(descriptor, "a+b"))
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        yield
+
+
+def write_config_changes(prepared) -> list[Path]:
+    backups = []
+    changed = []
+    try:
+        for path, before, after in prepared:
+            if after == (before or b""):
+                continue
+            backup = atomic_write(path, after, expected=before)
+            changed.append((path, before, after))
+            if backup:
+                backups.append(backup)
+    except BaseException:
+        for path, before, after in reversed(changed):
+            if read_source(path) != after:
+                raise RuntimeError("Registration failed; configuration changed concurrently. Restore the private backup manually")
+            if before is None:
+                path.unlink()
+            else:
+                atomic_write(path, before, expected=after)
+        raise
+    return backups
+
+
 def configure(mode: str, *, clients: list[str], python: str, paths: dict[str, Path] | None = None, replace_legacy: bool = False, install_root: Path | None = None, expected_sources: dict[str, bytes | None] | None = None,
               preserve_policy: bool = False) -> list[Path]:
     if mode not in ("register", "verify", "unregister"):
@@ -297,19 +337,16 @@ def configure(mode: str, *, clients: list[str], python: str, paths: dict[str, Pa
     targets = {client: paths.get(client, default_path(client)) for client in clients}
     if len(set(targets.values())) != len(targets):
         raise RuntimeError("Each client requires a different configuration file")
-    backups: list[Path] = []
-    with contextlib.ExitStack() as stack:
-        # Cooperative locks remain on disk; never unlink a lock another installer may hold.
-        for path in sorted(targets.values()):
-            validate_path(path)
-            if mode == "verify":
-                continue
-            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            lock = path.parent / ".telegram-search-registration.lock"
-            validate_path(lock)
-            descriptor = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-            handle = stack.enter_context(os.fdopen(descriptor, "a+b"))
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+    secondary = None
+    if mode != "verify" and install_root is not None and "codex" in targets:
+        from . import codex_mirror
+        secondary = codex_mirror.existing_destination(install_root, targets["codex"])
+        if secondary in targets.values():
+            raise RuntimeError("The secondary Codex config must be a distinct file")
+    lock_paths = list(targets.values())
+    if secondary is not None:
+        lock_paths.append(secondary)
+    with config_locks(lock_paths, verify=mode == "verify"):
         if expected_sources is not None:
             if set(expected_sources) != set(targets) or any(read_source(path) != expected_sources[client] for client, path in targets.items()):
                 raise RuntimeError("Client registration changed during migration; it was not restored")
@@ -317,25 +354,17 @@ def configure(mode: str, *, clients: list[str], python: str, paths: dict[str, Pa
                                                 preserve_policy=preserve_policy)) for client in clients]
         if expected_sources is not None and any(before != expected_sources[client] for client, (_, before, _) in zip(clients, prepared)):
             raise RuntimeError("Client registration changed during migration; it was not restored")
-        changed = []
-        try:
-            for path, before, after in prepared:
-                if after == (before or b""):
-                    continue
-                backup = atomic_write(path, after, expected=before)
-                changed.append((path, before, after))
-                if backup:
-                    backups.append(backup)
-        except BaseException:
-            for path, before, after in reversed(changed):
-                if read_source(path) != after:
-                    raise RuntimeError("Registration failed; configuration changed concurrently. Restore the private backup manually")
-                if before is None:
-                    path.unlink()
-                else:
-                    atomic_write(path, before, expected=after)
-            raise
-    return backups
+        if secondary is not None:
+            primary = next(step for step in prepared if step[0] == targets["codex"])
+            before, after = codex_mirror.planned_writes(
+                secondary, read_source(secondary), primary[1], primary[2],
+                expected_entry("codex", python, install_root))
+            if before is not None:
+                prepared.insert(0, before)
+            if after is not None:
+                prepared.append(after)
+        return write_config_changes(prepared)
+
 
 
 def main() -> None:

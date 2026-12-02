@@ -1,5 +1,13 @@
 # Verification
 
+## Version 0.15.1 — Secondary Codex allowlist, 2026-12-02
+
+Tests use disposable Codex configurations to cover additions, removals and a
+rename through managed activation, sending/pinning/group-upgrade changes,
+byte-for-byte preservation around the edited field, mode 0600, rollback, and
+missing files or registrations. This verification does not make Telegram
+message or reaction calls.
+
 ## Version 0.15.0 — Exact-message checkmark reactions, 2026-12-01
 
 Synthetic Telegram tests exercise standard and custom emoji selection, exact

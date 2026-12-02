@@ -236,6 +236,16 @@ def find_uv() -> str:
 
 
 def update(root: Path, *, scheduled: bool = False, check_only: bool = False) -> dict:
+    from .codex_mirror import status
+
+    result = _update(root, scheduled=scheduled, check_only=check_only)
+    mirror = status(root)
+    if mirror is not None:
+        result["codex_mirror"] = mirror
+    return result
+
+
+def _update(root: Path, *, scheduled: bool, check_only: bool) -> dict:
     receipt = read_receipt(root)
     receipt_source = read_source(root / RECEIPT)
     if not receipt:
@@ -336,7 +346,8 @@ def main() -> None:
             finally:
                 os.close(descriptor)
         result = update(root, scheduled=args.scheduled, check_only=args.check)
-        if args.scheduled and not args.check and result["status"] not in ("not_due", "disabled"):
+        if not args.check and result["status"] not in ("not_due", "disabled") and (
+                args.scheduled or "codex_mirror" in result):
             record_update_status(root, result)
         if result["status"] not in ("not_due", "disabled", "up_to_date", "waiting_for_ci") or not args.scheduled:
             print(json.dumps(result))

@@ -186,6 +186,9 @@ def migrate(root: Path, *, notify: bool = False) -> dict:
             notice = {"version": receipt["version"], "clients": list(targets),
                       "message": RESTART_MESSAGE, "notification_requested": False}
             atomic_write(root / NOTICE, (json.dumps(notice, indent=2) + "\n").encode(), expected=before)
+        if "codex" not in targets:
+            from .codex_mirror import synchronize
+            synchronize(root)
         notice = read_notice(root)
         if notify and notice and not notice.get("notification_requested") and notify_restart():
             before = read_source(root / NOTICE)

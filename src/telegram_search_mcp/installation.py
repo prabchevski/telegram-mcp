@@ -186,6 +186,11 @@ def install(source: Path, root: Path, *, uv: str, python: str, clients: list[str
         if adoption:
             adopt(adoption)
         before_configs = {path: read_source(path) for path in targets.values()}
+        if registration_snapshot is None and "codex" in targets:
+            from .codex_mirror import existing_destination
+            secondary = existing_destination(root, targets["codex"])
+            if secondary is not None:
+                before_configs[secondary] = read_source(secondary)
         previous_link = (root / "current").readlink() if (root / "current").is_symlink() else None
         before_receipt = read_source(root / RECEIPT)
         if registration_snapshot is None:
@@ -196,7 +201,7 @@ def install(source: Path, root: Path, *, uv: str, python: str, clients: list[str
                 if read_source(path) != registration_snapshot[client]:
                     raise RuntimeError("Client registration changed during update; activation was cancelled")
             backups = []
-        after_configs = {path: read_source(path) for path in targets.values()}
+        after_configs = {path: read_source(path) for path in before_configs}
         project = tomllib.loads((version / "pyproject.toml").read_text())["project"]
         enabled = previous.get("auto_update", False) if auto_update == "keep" else auto_update == "on"
         receipt = {"schema": 1, "version": project["version"], "revision": revision,

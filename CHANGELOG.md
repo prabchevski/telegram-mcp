@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.1 — 2026-12-02
+
+- On macOS, optionally synchronize the Telegram MCP tool allowlist into one
+  existing secondary Codex configuration, including a BB-specific Codex home.
+- Refresh the secondary allowlist during managed updates and local capability
+  changes. Report parity and missing configurations in update status.
+
 ## 0.15.0 — 2026-12-01
 
 - Add `telegram_react_to_message` and `telegram_get_reaction_status` for one ✅
