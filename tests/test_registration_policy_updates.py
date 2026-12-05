@@ -21,7 +21,7 @@ HISTORICAL_ENTRIES = (
     activation.legacy_entry, activation.previous_entry, activation.navigation_entry,
     activation.initial_public_entry, activation.before_editing_entry, activation.before_pinning_entry,
     activation.before_relaying_entry, activation.before_group_upgrades_entry, activation.before_reactions_entry,
-    activation.before_poll_audience_entry,
+    activation.before_poll_audience_entry, activation.before_poll_views_entry,
 )
 
 

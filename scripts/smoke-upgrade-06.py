@@ -65,7 +65,7 @@ for client, value in receipt['clients'].items():
     assert 'telegram_get_public_search_quota' in tools
     assert len(tools) == (32 if sys.argv[2] == 'on' else 22)
     assert 'telegram_get_group_upgrade_status' in tools
-    assert {'telegram_react_to_message', 'telegram_get_reaction_status', 'telegram_get_poll_nonvoters'} <= set(tools)
+    assert {'telegram_react_to_message', 'telegram_get_reaction_status', 'telegram_get_poll'} <= set(tools)
     assert 'telegram_upgrade_group' not in tools
     assert (data['model'] if client == 'codex' else data['ui']['theme']) == 'preserved'
 assert len(notifications) == 1

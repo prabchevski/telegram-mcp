@@ -4,7 +4,7 @@ from copy import deepcopy
 import pytest
 from mcp import Client
 
-from telegram_search_mcp.poll_audience import PollAudienceRequest, get_poll_nonvoters
+from telegram_search_mcp.poll_audience import PollRequest, get_poll
 from telegram_search_mcp.server import create_server
 from telegram_search_mcp.service_client import SharedTelegramBackend
 from telegram_search_mcp.tdjson import TdlibError
@@ -32,6 +32,7 @@ class Session:
             "type": {"@type": "pollTypeRegular"},
             "is_anonymous": False,
             "can_get_voters": True,
+            "can_see_results": True,
             "allows_multiple_answers": True,
             "is_closed": False,
             "total_voter_count": 3,
@@ -88,7 +89,7 @@ class Session:
             user_id = payload["user_id"]
             if user_id == self.unavailable_profile:
                 raise TdlibError({"code": 400, "message": "Test unavailable profile"})
-            assert user_id in (4, 5)
+            assert user_id in (1, 2, 3, 4, 5)
             return {"@type": "user", "id": user_id, "first_name": "Same", "last_name": "Name",
                     "phone_number": "private",
                     "usernames": {"active_usernames": ["one_public", "alt_public"] if user_id == 4 else [],
@@ -96,7 +97,7 @@ class Session:
         raise AssertionError(payload)
 
     def read(self):
-        return get_poll_nonvoters(self, PollAudienceRequest(**TARGET))
+        return get_poll(self, PollRequest(**TARGET, view="nonvoters"))
 
 
 def test_short_pages_multiple_answers_former_member_and_username_only_output():
@@ -232,20 +233,23 @@ def test_broadcast_channel_is_rejected_before_fetching_poll():
 @pytest.mark.asyncio
 async def test_poll_tool_discovery_validation_and_shared_service_dispatch(private_paths):
     class Backend(ThreadBackend):
-        async def get_poll_nonvoters(self, **params):
+        async def get_poll(self, **params):
             self.calls.append(params)
-            return get_poll_nonvoters(Session(), PollAudienceRequest(**params))
+            return get_poll(Session(), PollRequest(**params))
 
     async with running(private_paths, Backend()) as (_, backend):
         shared = SharedTelegramBackend(paths=private_paths, autostart=False)
         async with Client(create_server(shared, enable_sending=False)) as client:
             tools = {t.name: t for t in (await client.list_tools()).tools}
-            name = "telegram_get_poll_nonvoters"
+            name = "telegram_get_poll"
+            assert "telegram_get_poll_nonvoters" not in tools
             assert tools[name].annotations.read_only_hint
             assert "telegram_set_chat_draft" not in tools
-            result = await client.call_tool(name, TARGET)
-            assert not result.is_error
-            assert result.structured_content["complete"]
+            for view in ("summary", "voters", "nonvoters"):
+                result = await client.call_tool(name, {**TARGET, "view": view})
+                assert not result.is_error
+                assert result.structured_content["complete"]
+                assert result.structured_content["view"] == view
             invalid = await client.call_tool(name, {**TARGET, "message_id": 0})
             assert invalid.is_error
-        assert backend.calls == [TARGET]
+        assert backend.calls == [{**TARGET, "view": view} for view in ("summary", "voters", "nonvoters")]

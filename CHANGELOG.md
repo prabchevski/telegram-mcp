@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.0 — Poll views
+
+- Replace `telegram_get_poll_nonvoters` with `telegram_get_poll`, which reads a
+  poll summary, voters and their selected options, or current group nonvoters.
+  Use `view="nonvoters"` to migrate an existing call.
+- Refresh the standard 0.16.0 allowlists for Codex and Gemini while retaining
+  owner policy and custom registrations.
+
 ## 0.16.0 — Group poll audience and draft mentions
 
 - Add `telegram_get_poll_nonvoters` for one accessible group poll. Compare the

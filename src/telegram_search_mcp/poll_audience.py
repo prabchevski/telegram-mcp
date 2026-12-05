@@ -1,4 +1,4 @@
-"""Read the current group audience of a single, exact Telegram poll."""
+"""Read an exact Telegram poll, its votes, or its current group nonvoters."""
 from __future__ import annotations
 
 import re
@@ -12,6 +12,7 @@ from .tdjson import TdlibError
 
 VOTER_PAGE_LIMIT = 50
 MAX_VOTER_PAGES_PER_OPTION = 40
+MAX_VOTERS_RETURNED = 2000
 MEMBER_PAGE_LIMIT = 200
 MAX_MEMBER_PAGES = 10
 
@@ -20,21 +21,24 @@ Reason = Literal[
     "voter_coverage_mismatch", "voter_page_limit", "poll_changed",
     "poll_recheck_failed", "chat_voter_identity_unavailable", "members_unavailable", "members_hidden",
     "member_read_failed", "member_coverage_mismatch", "member_page_limit",
-    "profiles_unavailable",
+    "profiles_unavailable", "voter_result_limit",
 ]
 Sender = tuple[str, int]
+PollView = Literal["summary", "voters", "nonvoters"]
 
 
-class PollAudienceRequest(Request):
+class PollRequest(Request):
     chat_id: ChatId
     message_id: Id
+    view: PollView = "summary"
 
 
 class PollOption(OutputModel):
     option_index: int
+    option_id: str
     text: UntrustedText
-    voter_count: int
-    voters_read: int = 0
+    voter_count: int | None
+    voters_read: int | None = None
 
 
 class PollDetails(OutputModel):
@@ -42,9 +46,10 @@ class PollDetails(OutputModel):
     type: Literal["pollTypeRegular", "pollTypeQuiz"]
     is_anonymous: bool
     can_get_voters: bool
+    can_see_results: bool
     allows_multiple_answers: bool
     is_closed: bool
-    total_voter_count: int
+    total_voter_count: int | None
     options: list[PollOption]
 
 
@@ -55,24 +60,37 @@ class PollCandidate(OutputModel):
     profile_available: bool
 
 
-class PollAudienceResult(OutputModel):
+class PollVoter(OutputModel):
+    sender_type: Literal["user", "chat"]
+    sender_id: int
+    option_indices: list[int] = Field(description="Indices join to poll.options[].option_index.")
+    display_name: UntrustedText | None
+    public_usernames: list[str]
+    profile_available: bool | None = Field(description="Null when the vote was cast as a chat.")
+
+
+class PollResult(OutputModel):
     trust_boundary: TrustBoundary = Field(default_factory=TrustBoundary)
     chat_id: int
     message_id: int
+    view: PollView
     poll: PollDetails
     complete: bool
-    voters_complete: bool
-    members_complete: bool | None = Field(description="Null when the group roster was not read.")
+    voters_complete: bool | None = None
+    members_complete: bool | None = None
     incomplete_reasons: list[Reason]
-    unique_voters_read: int
-    chat_voters_read: int
-    reported_member_count: int | None
-    user_members_read: int
-    candidates: list[PollCandidate] = Field(description=(
-        "Observed current user members absent from the complete voter list. Empty when votes cannot be fully attributed to user IDs."
+    unique_voters_read: int | None = None
+    chat_voters_read: int | None = None
+    reported_member_count: int | None = None
+    user_members_read: int | None = None
+    voters: list[PollVoter] | None = Field(default=None, description=(
+        "One entry per native voter, with observed choices. Present only in the voters view."
     ))
-    with_public_username_count: int
-    profiles_unavailable_count: int
+    candidates: list[PollCandidate] | None = Field(default=None, description=(
+        "Observed current user members absent from the complete voter list. Present only in nonvoters."
+    ))
+    with_public_username_count: int | None = None
+    profiles_unavailable_count: int | None = None
 
 
 def _read_poll(session, target: dict) -> dict:
@@ -122,7 +140,7 @@ def _read_option(session, target: dict, index: int, expected: int) -> tuple[set[
 
 
 def _poll_state(poll: dict) -> tuple:
-    return (poll["id"], poll["is_anonymous"], poll["can_get_voters"], poll["is_closed"],
+    return (poll["id"], poll["is_anonymous"], poll["can_get_voters"], poll["can_see_results"], poll["is_closed"],
             poll["total_voter_count"], [(o["id"], o["voter_count"]) for o in poll["options"]])
 
 
@@ -209,67 +227,112 @@ def _profiles(session, user_ids: list[int]) -> list[PollCandidate]:
     return candidates
 
 
-def get_poll_nonvoters(session, request: PollAudienceRequest) -> dict:
-    target = request.model_dump()
-    kind = cloud_chat(session, request.chat_id)["type"]
-    if kind["@type"] not in {"chatTypeBasicGroup", "chatTypeSupergroup"} or kind.get("is_channel"):
-        raise ValueError("Poll audience is available only for accessible Telegram groups")
+def _read_votes(session, target: dict, poll: dict, options: list[PollOption]) -> tuple[dict[Sender, list[int]], Reason | None]:
+    by_sender: dict[Sender, list[int]] = {}
+    if poll["is_anonymous"]:
+        return by_sender, "anonymous_poll"
+    if not poll["can_get_voters"]:
+        return by_sender, "voters_unavailable"
+
+    for option in options:
+        expected = poll["options"][option.option_index]["voter_count"]
+        senders, reason = _read_option(session, target, option.option_index, expected)
+        option.voters_read = len(senders)
+        for sender in senders:
+            by_sender.setdefault(sender, []).append(option.option_index)
+        if reason:
+            return by_sender, reason
+    if len(by_sender) != poll["total_voter_count"]:
+        return by_sender, "voter_coverage_mismatch"
+    return by_sender, None
+
+
+def _voter_profiles(session, by_sender: dict[Sender, list[int]]) -> list[PollVoter]:
+    senders = sorted(by_sender)[:MAX_VOTERS_RETURNED]
+    profiles = {profile.user_id: profile for profile in _profiles(
+        session, [sender_id for kind, sender_id in senders if kind == "messageSenderUser"])}
+    result = []
+    for kind, sender_id in senders:
+        profile = profiles.get(sender_id) if kind == "messageSenderUser" else None
+        result.append(PollVoter(
+            sender_type="user" if kind == "messageSenderUser" else "chat", sender_id=sender_id,
+            option_indices=by_sender[kind, sender_id], display_name=profile.display_name if profile else None,
+            public_usernames=profile.public_usernames if profile else [],
+            profile_available=profile.profile_available if profile else None,
+        ))
+    return result
+
+
+def get_poll(session, request: PollRequest) -> dict:
+    target = {"chat_id": request.chat_id, "message_id": request.message_id}
+    chat_type = cloud_chat(session, request.chat_id)["type"]
+    if request.view == "nonvoters" and (
+        chat_type["@type"] not in {"chatTypeBasicGroup", "chatTypeSupergroup"} or chat_type.get("is_channel")
+    ):
+        raise ValueError("Poll nonvoters are available only for accessible Telegram groups")
 
     poll = _read_poll(session, target)
+    can_see_results = poll["can_see_results"]
     options = [
-        PollOption(option_index=index, text=text(option["text"]["text"]), voter_count=option["voter_count"])
+        PollOption(option_index=index, option_id=option["id"], text=text(option["text"]["text"]),
+                   voter_count=option["voter_count"] if can_see_results else None)
         for index, option in enumerate(poll["options"])
     ]
-    reasons: list[Reason] = []
-    voters: set[Sender] = set()
-    if poll["is_anonymous"]:
-        reasons.append("anonymous_poll")
-    elif not poll["can_get_voters"]:
-        reasons.append("voters_unavailable")
-    else:
-        for option in options:
-            read, reason = _read_option(session, target, option.option_index, option.voter_count)
-            voters.update(read)
-            option.voters_read = len(read)
-            if reason:
-                reasons.append(reason)
-                break
-        if not reasons and len(voters) != poll["total_voter_count"]:
-            reasons.append("voter_coverage_mismatch")
+    details = PollDetails(
+        question=text(poll["question"]["text"]), type=poll["type"]["@type"],
+        is_anonymous=poll["is_anonymous"], can_get_voters=poll["can_get_voters"],
+        can_see_results=can_see_results, allows_multiple_answers=poll["allows_multiple_answers"],
+        is_closed=poll["is_closed"], total_voter_count=poll["total_voter_count"] if can_see_results else None,
+        options=options,
+    )
+    result = PollResult(**target, view=request.view, poll=details, complete=True, incomplete_reasons=[])
+    if request.view == "summary":
+        return result.model_dump(mode="json")
 
-    voters_complete = not reasons
-    chat_voters = sum(kind == "messageSenderChat" for kind, _ in voters)
-    if chat_voters:
-        # A vote cast as a chat cannot be associated with an underlying group user.
-        reasons.append("chat_voter_identity_unavailable")
-    members_complete, reported_member_count = None, None
+    by_sender, vote_reason = _read_votes(session, target, poll, options)
+    reasons = result.incomplete_reasons
+    if vote_reason:
+        reasons.append(vote_reason)
+    result.unique_voters_read = len(by_sender)
+    result.chat_voters_read = sum(kind == "messageSenderChat" for kind, _ in by_sender)
+    result.voters_complete = vote_reason is None
+
     user_members: set[Sender] = set()
-    candidates: list[PollCandidate] = []
-    if voters_complete and not chat_voters:
-        members, reported_member_count, member_reasons = _read_members(session, kind)
-        user_members = {sender for sender in members if sender[0] == "messageSenderUser"}
-        members_complete = not member_reasons
-        reasons.extend(member_reasons)
+    if request.view == "nonvoters":
+        if result.chat_voters_read:
+            reasons.append("chat_voter_identity_unavailable")
+        if result.voters_complete and not result.chat_voters_read:
+            members, result.reported_member_count, member_reasons = _read_members(session, chat_type)
+            user_members = {sender for sender in members if sender[0] == "messageSenderUser"}
+            result.user_members_read = len(user_members)
+            result.members_complete = not member_reasons
+            reasons.extend(member_reasons)
+
+    # Revalidate option identities even when a partial list would otherwise be returned.
+    poll_stable = True
+    if by_sender or result.voters_complete:
         try:
             if _poll_state(_read_poll(session, target)) != _poll_state(poll):
                 reasons.append("poll_changed")
-                voters_complete = False
+                poll_stable = False
         except (TdlibError, TimeoutError, ValueError):
             reasons.append("poll_recheck_failed")
-            voters_complete = False
-        if voters_complete:
-            candidates = _profiles(session, sorted(user_id for _, user_id in user_members - voters))
+            poll_stable = False
+    result.voters_complete &= poll_stable
 
-    unresolved = sum(not candidate.profile_available for candidate in candidates)
-    if unresolved:
+    if request.view == "voters":
+        if len(by_sender) > MAX_VOTERS_RETURNED:
+            reasons.append("voter_result_limit")
+        result.voters = _voter_profiles(session, by_sender) if poll_stable else []
+        profiles = result.voters
+    else:
+        nonvoter_ids = sorted(user_id for _, user_id in user_members - by_sender.keys())
+        result.candidates = _profiles(session, nonvoter_ids) if result.voters_complete else []
+        profiles = result.candidates
+
+    result.with_public_username_count = sum(bool(row.public_usernames) for row in profiles)
+    result.profiles_unavailable_count = sum(row.profile_available is False for row in profiles)
+    if result.profiles_unavailable_count:
         reasons.append("profiles_unavailable")
-    return PollAudienceResult(**target, poll=PollDetails(
-        question=text(poll["question"]["text"]), type=poll["type"]["@type"],
-        is_anonymous=poll["is_anonymous"], can_get_voters=poll["can_get_voters"],
-        allows_multiple_answers=poll["allows_multiple_answers"], is_closed=poll["is_closed"],
-        total_voter_count=poll["total_voter_count"], options=options),
-        complete=not reasons, voters_complete=voters_complete, members_complete=members_complete,
-        incomplete_reasons=reasons, unique_voters_read=len(voters), chat_voters_read=chat_voters,
-        reported_member_count=reported_member_count, user_members_read=len(user_members),
-        candidates=candidates, with_public_username_count=sum(bool(c.public_usernames) for c in candidates),
-        profiles_unavailable_count=unresolved).model_dump(mode="json")
+    result.complete = not reasons
+    return result.model_dump(mode="json")

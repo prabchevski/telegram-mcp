@@ -1,5 +1,19 @@
 # Verification
 
+## Version 0.17.0 — Poll views
+
+Synthetic tests cover summary-only reads, grouped multiple selections, partial
+results, option changes, votes cast as a chat, and bounded paginated membership.
+Managed registration tests cover the 0.16.0 catalog migration and owner
+approval settings. Poll acceptance uses the exact poll and expected account,
+reconciles all three views, and reports aggregate counts.
+
+Before removing the old tool name, the installed 0.16.0 read and a synthetic
+old/new comparison verified the nonvoter result. A read-only run through the
+candidate MCP then reconciled unique voters and choices against each option
+of the same owner-selected poll. The new nonvoter counts matched the installed
+version, and tool discovery exposed only the new poll tool name.
+
 ## Version 0.16.0 — Group poll audience and draft mentions
 
 The tool uses the pinned TDLib 1.8.67 contract. `getPollVoters` accepts a

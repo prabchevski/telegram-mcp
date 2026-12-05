@@ -48,7 +48,7 @@ async def main():
             'telegram_get_public_search_quota',
             'telegram_get_me', 'telegram_get_pin_info', 'telegram_get_pin_status',
             'telegram_get_group_upgrade_status',
-            'telegram_react_to_message', 'telegram_get_reaction_status', 'telegram_get_poll_nonvoters',
+            'telegram_react_to_message', 'telegram_get_reaction_status', 'telegram_get_poll',
         }
         mode = sys.argv[2] if len(sys.argv) > 2 else 'default'
         sending = mode in {'sending', 'both', 'all'}
