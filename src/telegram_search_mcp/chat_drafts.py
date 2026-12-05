@@ -26,6 +26,7 @@ class SetDraftRequest(DraftRequest):
     text: str = Field(max_length=4096)
     expected_version: str = Field(pattern=r'^[0-9a-f]{64}$')
     reply_to_message_id: Id | None = None
+    parse_mentions: bool = False
 
 
 class DraftResult(OutputModel):
@@ -78,6 +79,14 @@ def reply(session, chat_id: int, message_id: int | None, topic_id: int | None = 
             'quote': None, 'checklist_task_id': 0, 'poll_option_id': ''}
 
 
+def mention_entities(transport, value: str) -> list[dict]:
+    # The synchronous TDLib parser recognizes mention boundaries and returns UTF-16 offsets.
+    parsed = transport.execute({'@type': 'getTextEntities', 'text': value})
+    if parsed.get('@type') != 'textEntities':
+        raise ValueError('Telegram could not parse draft mentions')
+    return [entity for entity in parsed['entities'] if entity['type']['@type'] == 'textEntityTypeMention']
+
+
 def set_draft(session, request: SetDraftRequest, directory: Path) -> dict:
     # An operation ID is never dispatched twice, even if a response was lost.
     valid_id(request.operation_id)
@@ -87,7 +96,8 @@ def set_draft(session, request: SetDraftRequest, directory: Path) -> dict:
         raise ValueError('An empty text clears the draft; omit reply_to_message_id')
     ensure_private_dir(directory)
     path = directory / (request.operation_id + '.json')
-    spec = request.model_dump()
+    # Preserve the exact operation spec written by older versions for plain drafts.
+    spec = request.model_dump(exclude=None if request.parse_mentions else {'parse_mentions'})
     if path.exists():
         _assert_private_file(path)
         if path.stat().st_size > 65536:
@@ -100,9 +110,10 @@ def set_draft(session, request: SetDraftRequest, directory: Path) -> dict:
     if version(existing) != request.expected_version:
         raise ValueError('Telegram draft changed. Read it again before replacing it')
     reply_to = reply(session, request.chat_id, request.reply_to_message_id, request.topic_id)
+    entities = mention_entities(session.transport, request.text) if request.text and request.parse_mentions else []
     draft = None if not request.text else {'@type': 'draftMessage', 'date': int(time.time()),
         'reply_to': reply_to, 'content': {'@type': 'draftMessageContentText',
-        'text': {'@type': 'formattedText', 'text': request.text, 'entities': []}, 'link_preview_options': None},
+        'text': {'@type': 'formattedText', 'text': request.text, 'entities': entities}, 'link_preview_options': None},
         'effect_id': 0, 'suggested_post_info': None}
     value = {'user_id': session.user_id, 'spec': spec,
              'result': result(request, draft, status='unknown', operation_id=request.operation_id)}

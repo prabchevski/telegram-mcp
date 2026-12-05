@@ -22,6 +22,7 @@ DEFAULT_TOOLS = (
     "telegram_get_pin_status",
     "telegram_get_group_upgrade_status",
     *REACTION_TOOLS,
+    "telegram_get_poll_nonvoters",
 )
 
 GROUP_UPGRADE_TOOLS = (

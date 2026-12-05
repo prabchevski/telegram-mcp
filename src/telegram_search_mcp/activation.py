@@ -25,7 +25,8 @@ BASE_TOOLS = {"telegram_search_messages", "telegram_get_message", "telegram_get_
 OLD_SEND_TOOLS = {"telegram_prepare_message", "telegram_send_message", "telegram_get_send_status"}
 EDIT_TOOLS = set(CURRENT_EDIT_TOOLS)
 RELAY_TOOLS = set(CURRENT_RELAY_TOOLS)
-REACTION_RELEASE_TOOLS = set(REACTION_TOOLS)
+POLL_AUDIENCE_TOOL = "telegram_get_poll_nonvoters"
+REACTION_AND_LATER_TOOLS = {*REACTION_TOOLS, POLL_AUDIENCE_TOOL}
 GROUP_UPGRADE_RELEASE_TOOLS = {"telegram_prepare_group_upgrade", "telegram_upgrade_group",
                                "telegram_get_group_upgrade_status"}
 PINNING_RELEASE_TOOLS = {"telegram_get_me", "telegram_get_pin_info", "telegram_get_pin_status",
@@ -71,7 +72,7 @@ def navigation_entry(client: str, wanted: dict) -> dict:
     key = "enabled_tools" if client == "codex" else "includeTools"
     result[key] = [tool for tool in wanted[key] if tool not in {
         "telegram_search_public_posts", "telegram_get_public_search_quota",
-    } | EDIT_TOOLS | PINNING_RELEASE_TOOLS | RELAY_TOOLS | GROUP_UPGRADE_RELEASE_TOOLS | REACTION_RELEASE_TOOLS]
+    } | EDIT_TOOLS | PINNING_RELEASE_TOOLS | RELAY_TOOLS | GROUP_UPGRADE_RELEASE_TOOLS | REACTION_AND_LATER_TOOLS]
     if client == "gemini":
         result["description"] = (
             "Local Telegram history, files, voice, drafts and optional scheduled sending (unofficial)"
@@ -85,7 +86,7 @@ def initial_public_entry(client: str, wanted: dict) -> dict:
     """Exact 0.9.0 registration, before the quota/consent tool."""
     result = dict(wanted)
     key = "enabled_tools" if client == "codex" else "includeTools"
-    result[key] = [tool for tool in wanted[key] if tool not in {"telegram_get_public_search_quota"} | EDIT_TOOLS | PINNING_RELEASE_TOOLS | RELAY_TOOLS | GROUP_UPGRADE_RELEASE_TOOLS | REACTION_RELEASE_TOOLS]
+    result[key] = [tool for tool in wanted[key] if tool not in {"telegram_get_public_search_quota"} | EDIT_TOOLS | PINNING_RELEASE_TOOLS | RELAY_TOOLS | GROUP_UPGRADE_RELEASE_TOOLS | REACTION_AND_LATER_TOOLS]
     return result
 
 
@@ -93,7 +94,7 @@ def before_editing_entry(client: str, wanted: dict) -> dict:
     """Exact 0.9.1–0.9.3 registration before own-message editing tools."""
     result = dict(wanted)
     key = "enabled_tools" if client == "codex" else "includeTools"
-    result[key] = [tool for tool in wanted[key] if tool not in EDIT_TOOLS | PINNING_RELEASE_TOOLS | RELAY_TOOLS | GROUP_UPGRADE_RELEASE_TOOLS | REACTION_RELEASE_TOOLS]
+    result[key] = [tool for tool in wanted[key] if tool not in EDIT_TOOLS | PINNING_RELEASE_TOOLS | RELAY_TOOLS | GROUP_UPGRADE_RELEASE_TOOLS | REACTION_AND_LATER_TOOLS]
     return result
 
 
@@ -101,7 +102,7 @@ def before_pinning_entry(client: str, wanted: dict) -> dict:
     """Exact 0.10–0.11.2 registration; pinning was not an available capability."""
     result = dict(wanted)
     key = "enabled_tools" if client == "codex" else "includeTools"
-    result[key] = [tool for tool in wanted[key] if tool not in PINNING_RELEASE_TOOLS | RELAY_TOOLS | GROUP_UPGRADE_RELEASE_TOOLS | REACTION_RELEASE_TOOLS]
+    result[key] = [tool for tool in wanted[key] if tool not in PINNING_RELEASE_TOOLS | RELAY_TOOLS | GROUP_UPGRADE_RELEASE_TOOLS | REACTION_AND_LATER_TOOLS]
     return result
 
 
@@ -109,7 +110,7 @@ def before_relaying_entry(client: str, wanted: dict) -> dict:
     """Exact 0.12 registration before forwards and inline bot queries."""
     result = dict(wanted)
     key = "enabled_tools" if client == "codex" else "includeTools"
-    result[key] = [tool for tool in wanted[key] if tool not in RELAY_TOOLS | GROUP_UPGRADE_RELEASE_TOOLS | REACTION_RELEASE_TOOLS]
+    result[key] = [tool for tool in wanted[key] if tool not in RELAY_TOOLS | GROUP_UPGRADE_RELEASE_TOOLS | REACTION_AND_LATER_TOOLS]
     return result
 
 
@@ -117,7 +118,7 @@ def before_group_upgrades_entry(client: str, wanted: dict) -> dict:
     """Exact 0.13 registration before optional basic-group migration."""
     result = dict(wanted)
     key = "enabled_tools" if client == "codex" else "includeTools"
-    result[key] = [tool for tool in wanted[key] if tool not in GROUP_UPGRADE_RELEASE_TOOLS | REACTION_RELEASE_TOOLS]
+    result[key] = [tool for tool in wanted[key] if tool not in GROUP_UPGRADE_RELEASE_TOOLS | REACTION_AND_LATER_TOOLS]
     return result
 
 
@@ -125,7 +126,15 @@ def before_reactions_entry(client: str, wanted: dict) -> dict:
     """Exact 0.14 registration before checkmark reactions."""
     result = dict(wanted)
     key = "enabled_tools" if client == "codex" else "includeTools"
-    result[key] = [tool for tool in wanted[key] if tool not in REACTION_TOOLS]
+    result[key] = [tool for tool in wanted[key] if tool not in REACTION_AND_LATER_TOOLS]
+    return result
+
+
+def before_poll_audience_entry(client: str, wanted: dict) -> dict:
+    """Exact 0.15 registration before poll audience reads."""
+    result = dict(wanted)
+    key = "enabled_tools" if client == "codex" else "includeTools"
+    result[key] = [tool for tool in wanted[key] if tool != POLL_AUDIENCE_TOOL]
     return result
 
 
@@ -136,7 +145,7 @@ def managed_refresh_entry(client: str, existing: object, wanted: dict) -> dict |
         navigation_entry(client, wanted), initial_public_entry(client, wanted),
         before_editing_entry(client, wanted), before_pinning_entry(client, wanted),
         before_relaying_entry(client, wanted), before_group_upgrades_entry(client, wanted),
-        before_reactions_entry(client, wanted),
+        before_reactions_entry(client, wanted), before_poll_audience_entry(client, wanted),
     ))
 
 

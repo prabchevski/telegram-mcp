@@ -102,7 +102,7 @@ async def test_server_exposes_reads_and_explicit_speech_request() -> None:
         "telegram_get_chat_draft",
         "telegram_get_scheduled_messages",
         "telegram_get_me", "telegram_get_pin_info", "telegram_get_pin_status", "telegram_get_group_upgrade_status",
-        "telegram_react_to_message", "telegram_get_reaction_status",
+        "telegram_react_to_message", "telegram_get_reaction_status", "telegram_get_poll_nonvoters",
     }
     for tool in result.tools:
         assert tool.annotations is not None
