@@ -1,5 +1,23 @@
 # Verification
 
+## Version 0.18.0 — Navigation, scheduled changes and observed updates
+
+The implementation uses the pinned TDLib 1.8.67 contract. Native fixtures cover
+public and private message links, comments, folder and forum pagination, group
+roster and poll coverage, scheduled queue concurrency, and local change cursors.
+Scheduled writes are exercised with synthetic Telegram sessions. A queue
+removal after an acknowledged cancellation does not prove that delivery was
+prevented.
+
+The change reader stores observed updates in the account's private bounded
+journal. Recovery tests distinguish retained events from observer restarts,
+disconnects and retention gaps. Managed registration tests cover upgrades from
+0.17, earlier complete allowlists and custom owner policy. The 0.18 catalog has
+29 default and 45 fully opted-in tools.
+
+On Apple Silicon macOS, 1,879 tests passed and 10 platform-specific tests were
+skipped. The source inventory audit passed.
+
 ## Version 0.17.0 — Poll views
 
 Synthetic tests cover summary-only reads, grouped multiple selections, partial

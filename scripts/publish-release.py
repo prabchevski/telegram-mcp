@@ -35,7 +35,7 @@ def current_notes(source: Path, version: str) -> str:
         if expected not in (source / name).read_text():
             raise RuntimeError(f'{name} does not describe the current version')
     changes = sections[0].split('\n', 1)[1].strip()
-    return f'''Local Telegram MCP for **Codex on macOS and Windows x64**, **Gemini CLI on macOS**, and **ChatGPT Work on Windows x64**. Search chats and subscriptions, read history, download media, transcribe voice messages, read your linked identity and pin state, read group poll audiences, and add ✅ to an exact message. Discover 22 tools by default, 32 with sending, 24 with pinning and 34 with both. Group upgrades add two more tools, for 36 with all three opt-ins. Sending, pinning and group upgrades require separate local opt-ins.
+    return f'''Local Telegram MCP for **Codex on macOS and Windows x64**, **Gemini CLI on macOS**, and **ChatGPT Work on Windows x64**. Search chats and subscriptions, read history, download media, transcribe voice messages, read your linked identity and pin state, read group poll audiences, and add ✅ to an exact message. Discover 29 tools by default, 41 with sending, 31 with pinning and 43 with both. Group upgrades add two more tools, for 45 with all three opt-ins. Sending, pinning and group upgrades require separate local opt-ins.
 
 Public channel search is optional: first search account history, then check the account's actual free quota, explain the cost and wait for explicit user confirmation. Paid Stars searches are disabled in code.
 

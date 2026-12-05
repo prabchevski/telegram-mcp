@@ -6,7 +6,10 @@ WORKFLOW_OPERATIONS = frozenset({"list_chats", "get_chat_history", "search_chat_
     "get_me", "get_pin_info", "pin_message", "unpin_message", "get_pin_status",
     "get_inline_bot_results", "prepare_forward", "prepare_inline_message",
     "prepare_group_upgrade", "upgrade_group", "get_group_upgrade_status",
-    "react_to_message", "get_reaction_status", "get_poll"})
+    "react_to_message", "get_reaction_status", "get_poll", "list_chat_members",
+    "resolve_message_link", "get_message_link", "list_chat_folders", "list_forum_topics",
+    "get_chat_changes", "prepare_scheduled_message_change", "apply_scheduled_message_change",
+    "get_scheduled_message_change_status"})
 
 
 def contracts():
@@ -20,8 +23,17 @@ def contracts():
     from .models import OutgoingResult
     from .group_upgrades import PrepareGroupUpgradeRequest, GroupUpgradeRequest, GroupUpgradeResult
     from .reactions import ReactionRequest, ReactionStatusRequest, ReactionResult
-    from .poll_audience import PollRequest, PollResult
-    return ({**REQUESTS, "get_poll": PollRequest, "download_file": DownloadRequest, "get_chat_draft": DraftRequest, "set_chat_draft": SetDraftRequest,
+    from .poll_audience import ListChatMembersRequest, ListChatMembersResult, PollRequest, PollResult
+    from .chat_changes import ChatChangesRequest, ChatChangesResult
+    from .chat_navigation import NAVIGATION_REQUESTS, NAVIGATION_RESULTS
+    from .scheduled_edits import PrepareScheduledEditRequest, ScheduledEditRequest, ScheduledEditResult
+    return ({**REQUESTS, **NAVIGATION_REQUESTS,
+             "get_poll": PollRequest, "list_chat_members": ListChatMembersRequest,
+             "get_chat_changes": ChatChangesRequest,
+             "prepare_scheduled_message_change": PrepareScheduledEditRequest,
+             "apply_scheduled_message_change": ScheduledEditRequest,
+             "get_scheduled_message_change_status": ScheduledEditRequest,
+             "download_file": DownloadRequest, "get_chat_draft": DraftRequest, "set_chat_draft": SetDraftRequest,
              "prepare_message_edit": PrepareEditRequest, "edit_message": EditRequest, "get_edit_status": EditRequest,
              "get_me": MeRequest, "get_pin_info": PinInfoRequest, "pin_message": PinRequest,
              "unpin_message": UnpinRequest, "get_pin_status": PinStatusRequest,
@@ -30,7 +42,13 @@ def contracts():
              "prepare_group_upgrade": PrepareGroupUpgradeRequest,
              "upgrade_group": GroupUpgradeRequest, "get_group_upgrade_status": GroupUpgradeRequest,
              "react_to_message": ReactionRequest, "get_reaction_status": ReactionStatusRequest},
-            {**RESULTS, "get_poll": PollResult, "download_file": DownloadResult, "get_chat_draft": DraftResult, "set_chat_draft": DraftResult,
+            {**RESULTS, **NAVIGATION_RESULTS,
+             "get_poll": PollResult, "list_chat_members": ListChatMembersResult,
+             "get_chat_changes": ChatChangesResult,
+             "prepare_scheduled_message_change": ScheduledEditResult,
+             "apply_scheduled_message_change": ScheduledEditResult,
+             "get_scheduled_message_change_status": ScheduledEditResult,
+             "download_file": DownloadResult, "get_chat_draft": DraftResult, "set_chat_draft": DraftResult,
              "prepare_message_edit": EditResult, "edit_message": EditResult, "get_edit_status": EditResult,
              "get_me": MeResult, "get_pin_info": PinInfoResult, "pin_message": PinResult,
              "unpin_message": PinResult, "get_pin_status": PinResult,
@@ -42,7 +60,8 @@ def contracts():
 
 
 WRITE_OPERATIONS = frozenset({"set_chat_draft", "prepare_message_edit", "edit_message",
-    "get_inline_bot_results", "prepare_forward", "prepare_inline_message"})
+    "get_inline_bot_results", "prepare_forward", "prepare_inline_message",
+    "prepare_scheduled_message_change", "apply_scheduled_message_change"})
 PIN_OPERATIONS = frozenset({"pin_message", "unpin_message"})
 GROUP_UPGRADE_OPERATIONS = frozenset({"prepare_group_upgrade", "upgrade_group"})
 
@@ -98,6 +117,33 @@ class WorkflowMethods:
 
     async def get_poll(self, **params) -> dict:
         return await self._workflow("get_poll", params)
+
+    async def list_chat_members(self, **params) -> dict:
+        return await self._workflow("list_chat_members", params)
+
+    async def resolve_message_link(self, **params) -> dict:
+        return await self._workflow("resolve_message_link", params)
+
+    async def get_message_link(self, **params) -> dict:
+        return await self._workflow("get_message_link", params)
+
+    async def list_chat_folders(self, **params) -> dict:
+        return await self._workflow("list_chat_folders", params)
+
+    async def list_forum_topics(self, **params) -> dict:
+        return await self._workflow("list_forum_topics", params)
+
+    async def get_chat_changes(self, **params) -> dict:
+        return await self._workflow("get_chat_changes", params)
+
+    async def prepare_scheduled_message_change(self, **params) -> dict:
+        return await self._workflow("prepare_scheduled_message_change", params)
+
+    async def apply_scheduled_message_change(self, **params) -> dict:
+        return await self._workflow("apply_scheduled_message_change", params)
+
+    async def get_scheduled_message_change_status(self, **params) -> dict:
+        return await self._workflow("get_scheduled_message_change_status", params)
 
     async def get_chat_draft(self, **params) -> dict:
         return await self._workflow("get_chat_draft", params)
@@ -193,6 +239,28 @@ def execute(backend, session, operation, params):
     if operation == "get_poll":
         from .poll_audience import get_poll
         return get_poll(session, request)
+    if operation == "list_chat_members":
+        from .poll_audience import list_chat_members
+        return list_chat_members(session, request)
+    if operation == "get_chat_changes":
+        return backend._chat_change_feed(session).read(session, request).model_dump(mode="json")
+    if operation in {"resolve_message_link", "get_message_link", "list_chat_folders", "list_forum_topics"}:
+        from .chat_navigation import NAVIGATION_HANDLERS
+        return NAVIGATION_HANDLERS[operation](session, request)
+    if operation in {"prepare_scheduled_message_change", "apply_scheduled_message_change",
+                     "get_scheduled_message_change_status"}:
+        from .paths import profile_root
+        from .scheduled_edits import ScheduledMessageEdits
+        from .sending_settings import sending_enabled
+        if not hasattr(backend, "_scheduled_message_edits"):
+            backend._scheduled_message_edits = ScheduledMessageEdits(
+                profile_root(backend.profile) / "scheduled-message-changes",
+                session.user_id, can_dispatch=sending_enabled)
+        if backend._scheduled_message_edits.user_id != session.user_id:
+            raise ValueError("Scheduled-message account changed; restart the service")
+        method = {"prepare_scheduled_message_change": "prepare", "apply_scheduled_message_change": "apply",
+                  "get_scheduled_message_change_status": "status"}[operation]
+        return getattr(backend._scheduled_message_edits, method)(session, **request.model_dump())
     if operation == "get_chat_draft":
         return result(request, current(session, request))
     if operation == "set_chat_draft":

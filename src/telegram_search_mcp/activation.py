@@ -16,7 +16,7 @@ from .installation import installation_lock, read_receipt
 from .launchers import current_version, installed_root
 from .registration import ALIASES, NAMES, _load, configure, expected_entry, policy_preserving_entry
 from .tool_catalog import EDIT_TOOLS as CURRENT_EDIT_TOOLS
-from .tool_catalog import REACTION_TOOLS
+from .tool_catalog import NAVIGATION_AND_CHANGE_TOOLS, REACTION_TOOLS, SCHEDULE_CHANGE_TOOLS
 from .tool_catalog import RELAY_TOOLS as CURRENT_RELAY_TOOLS
 
 NOTICE = "update-notice.json"
@@ -27,7 +27,8 @@ EDIT_TOOLS = set(CURRENT_EDIT_TOOLS)
 RELAY_TOOLS = set(CURRENT_RELAY_TOOLS)
 POLL_TOOL = "telegram_get_poll"
 LEGACY_POLL_TOOL = "telegram_get_poll_nonvoters"
-REACTION_AND_LATER_TOOLS = {*REACTION_TOOLS, POLL_TOOL}
+NAVIGATION_AND_LATER_TOOLS = {*NAVIGATION_AND_CHANGE_TOOLS, *SCHEDULE_CHANGE_TOOLS}
+REACTION_AND_LATER_TOOLS = {*REACTION_TOOLS, POLL_TOOL, *NAVIGATION_AND_LATER_TOOLS}
 GROUP_UPGRADE_RELEASE_TOOLS = {"telegram_prepare_group_upgrade", "telegram_upgrade_group",
                                "telegram_get_group_upgrade_status"}
 PINNING_RELEASE_TOOLS = {"telegram_get_me", "telegram_get_pin_info", "telegram_get_pin_status",
@@ -135,7 +136,7 @@ def before_poll_audience_entry(client: str, wanted: dict) -> dict:
     """Exact 0.15 registration before poll audience reads."""
     result = dict(wanted)
     key = "enabled_tools" if client == "codex" else "includeTools"
-    result[key] = [tool for tool in wanted[key] if tool != POLL_TOOL]
+    result[key] = [tool for tool in wanted[key] if tool not in {POLL_TOOL} | NAVIGATION_AND_LATER_TOOLS]
     return result
 
 
@@ -143,7 +144,16 @@ def before_poll_views_entry(client: str, wanted: dict) -> dict:
     """Exact 0.16 registration before the poll tool was renamed."""
     result = dict(wanted)
     key = "enabled_tools" if client == "codex" else "includeTools"
-    result[key] = [LEGACY_POLL_TOOL if tool == POLL_TOOL else tool for tool in wanted[key]]
+    result[key] = [LEGACY_POLL_TOOL if tool == POLL_TOOL else tool for tool in wanted[key]
+                   if tool not in NAVIGATION_AND_LATER_TOOLS]
+    return result
+
+
+def before_navigation_and_changes_entry(client: str, wanted: dict) -> dict:
+    """Exact 0.17 registration before expanded navigation and queue tools."""
+    result = dict(wanted)
+    key = "enabled_tools" if client == "codex" else "includeTools"
+    result[key] = [tool for tool in wanted[key] if tool not in NAVIGATION_AND_LATER_TOOLS]
     return result
 
 
@@ -155,7 +165,7 @@ def managed_refresh_entry(client: str, existing: object, wanted: dict) -> dict |
         before_editing_entry(client, wanted), before_pinning_entry(client, wanted),
         before_relaying_entry(client, wanted), before_group_upgrades_entry(client, wanted),
         before_reactions_entry(client, wanted), before_poll_audience_entry(client, wanted),
-        before_poll_views_entry(client, wanted),
+        before_poll_views_entry(client, wanted), before_navigation_and_changes_entry(client, wanted),
     ))
 
 

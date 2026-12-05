@@ -46,6 +46,15 @@ _SAFE_DETAILS = {
     ("ServiceProtocolError", "Private service authentication failed"): "Private service authentication failed.",
     ("CursorError", "Invalid cursor or changed filters; start a new search"): "Invalid cursor or changed filters; start a new search.",
     ("CursorError", "Chat cursor expired or filters changed; start a new listing"): "Chat cursor expired or filters changed; start a new listing.",
+    ("ValueError", "Use an exact Telegram message link (a public, private, or comment link)"):
+        "Use an exact Telegram message link.",
+    ("ValueError", "The linked Telegram message is unavailable to this account. "
+                   "It may be deleted, inaccessible, or a link that opens only a forum topic."):
+        "The linked Telegram message is unavailable to this account or opens a topic.",
+    ("ValueError", "The exact message ID must be a server entry in the scheduled queue"):
+        "Select the exact message ID from the current scheduled queue.",
+    ("ValueError", "Local chat changes subscription limit reached"):
+        "The local chat changes scope limit has been reached.",
     ("CursorError", "Invalid or query-mismatched Telegram search cursor"): "Invalid or query-mismatched Telegram search cursor; restart the search.",
     ("CursorError", "Invalid search cursor; restart the search after upgrading"): "Invalid search cursor; restart the search after upgrading.",
 }
@@ -133,7 +142,12 @@ def error_result(exc: Exception, operation: str = "service") -> dict[str, str]:
     ambiguous_upgrade = operation in {"prepare_group_upgrade", "upgrade_group", "get_group_upgrade_status"} and category in {
         "internal", "timeout", "unavailable", "busy",
     }
-    if ambiguous_send or ambiguous_draft or ambiguous_edit or ambiguous_pin or ambiguous_reaction or ambiguous_upgrade:
+    ambiguous_schedule = operation in {
+        "prepare_scheduled_message_change", "apply_scheduled_message_change",
+        "get_scheduled_message_change_status",
+    } and category in {"internal", "timeout", "unavailable", "busy"}
+    if (ambiguous_send or ambiguous_draft or ambiguous_edit or ambiguous_pin
+            or ambiguous_reaction or ambiguous_upgrade or ambiguous_schedule):
         retryable = False
     ident = uuid.uuid4().hex
     metadata = f"operation={operation} category={category} retryable={str(retryable).lower()}"
@@ -153,6 +167,9 @@ def error_result(exc: Exception, operation: str = "service") -> dict[str, str]:
         message += " Check the same operation_id with get_reaction_status; never create a replacement to retry."
     if ambiguous_upgrade:
         message += " Check the SAME operation_id with get_group_upgrade_status; never create a replacement to retry."
+    if ambiguous_schedule:
+        message += (" Check the same operation_id with get_scheduled_message_change_status. "
+                    "Do not create a replacement to retry.")
 
     # Trace exception identity and code locations, but never str/repr(exc),
     # traceback source lines, request frames, exception args or local variables.
