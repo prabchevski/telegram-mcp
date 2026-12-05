@@ -252,4 +252,5 @@ async def test_poll_tool_discovery_validation_and_shared_service_dispatch(privat
                 assert result.structured_content["view"] == view
             invalid = await client.call_tool(name, {**TARGET, "message_id": 0})
             assert invalid.is_error
-        assert backend.calls == [{**TARGET, "view": view} for view in ("summary", "voters", "nonvoters")]
+        assert backend.calls == [{**TARGET, "view": view, "option_index": None}
+                                 for view in ("summary", "voters", "nonvoters")]

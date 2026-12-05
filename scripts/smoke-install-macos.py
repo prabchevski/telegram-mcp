@@ -49,23 +49,33 @@ async def main():
             'telegram_get_me', 'telegram_get_pin_info', 'telegram_get_pin_status',
             'telegram_get_group_upgrade_status',
             'telegram_react_to_message', 'telegram_get_reaction_status', 'telegram_get_poll',
+            'telegram_resolve_message_link', 'telegram_get_message_link',
+            'telegram_list_chat_folders', 'telegram_list_forum_topics',
+            'telegram_list_chat_members', 'telegram_get_chat_changes',
+            'telegram_get_scheduled_message_change_status',
         }
         mode = sys.argv[2] if len(sys.argv) > 2 else 'default'
         sending = mode in {'sending', 'both', 'all'}
         pinning = mode in {'pinning', 'both', 'all', 'pinning-groups'}
         groups = mode in {'all', 'pinning-groups', 'groups'}
         if sending:
-            expected.update({'telegram_prepare_message', 'telegram_send_message', 'telegram_get_send_status', 'telegram_set_chat_draft', 'telegram_prepare_message_edit', 'telegram_edit_message', 'telegram_get_edit_status', 'telegram_get_inline_bot_results', 'telegram_prepare_forward', 'telegram_prepare_inline_message'})
+            expected.update({
+                'telegram_prepare_message', 'telegram_send_message', 'telegram_get_send_status',
+                'telegram_set_chat_draft', 'telegram_prepare_message_edit', 'telegram_edit_message',
+                'telegram_get_edit_status', 'telegram_get_inline_bot_results', 'telegram_prepare_forward',
+                'telegram_prepare_inline_message', 'telegram_prepare_scheduled_message_change',
+                'telegram_apply_scheduled_message_change',
+            })
         if pinning:
             expected.update({'telegram_pin_message', 'telegram_unpin_message'})
         if groups:
             expected.update({'telegram_prepare_group_upgrade', 'telegram_upgrade_group'})
         assert {tool.name for tool in result.tools} == expected
-        assert len(result.tools) == 22 + (10 if sending else 0) + (2 if pinning else 0) + (2 if groups else 0)
+        assert len(result.tools) == 29 + (12 if sending else 0) + (2 if pinning else 0) + (2 if groups else 0)
         for tool in result.tools:
             assert tool.annotations is not None
-            assert tool.annotations.read_only_hint is (tool.name not in {'telegram_react_to_message', 'telegram_prepare_message', 'telegram_send_message', 'telegram_transcribe_voice', 'telegram_download_file', 'telegram_set_chat_draft', 'telegram_prepare_message_edit', 'telegram_edit_message', 'telegram_search_public_posts', 'telegram_pin_message', 'telegram_unpin_message', 'telegram_get_inline_bot_results', 'telegram_prepare_forward', 'telegram_prepare_inline_message', 'telegram_prepare_group_upgrade', 'telegram_upgrade_group'})
-            assert tool.annotations.destructive_hint is (tool.name in {'telegram_set_chat_draft', 'telegram_edit_message', 'telegram_unpin_message', 'telegram_upgrade_group'})
+            assert tool.annotations.read_only_hint is (tool.name not in {'telegram_react_to_message', 'telegram_prepare_message', 'telegram_send_message', 'telegram_transcribe_voice', 'telegram_download_file', 'telegram_get_chat_changes', 'telegram_prepare_scheduled_message_change', 'telegram_apply_scheduled_message_change', 'telegram_set_chat_draft', 'telegram_prepare_message_edit', 'telegram_edit_message', 'telegram_search_public_posts', 'telegram_pin_message', 'telegram_unpin_message', 'telegram_get_inline_bot_results', 'telegram_prepare_forward', 'telegram_prepare_inline_message', 'telegram_prepare_group_upgrade', 'telegram_upgrade_group'})
+            assert tool.annotations.destructive_hint is (tool.name in {'telegram_set_chat_draft', 'telegram_edit_message', 'telegram_unpin_message', 'telegram_upgrade_group', 'telegram_apply_scheduled_message_change', 'telegram_get_chat_changes'})
             if tool.name == 'telegram_search_public_posts':
                 assert tool.annotations.idempotent_hint is False
                 properties = tool.input_schema['properties']

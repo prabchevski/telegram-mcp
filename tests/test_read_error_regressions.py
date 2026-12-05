@@ -260,3 +260,12 @@ def test_ambiguous_chat_draft_update_requires_reconciliation(failure):
     assert "get_chat_draft" in message and "same operation_id" in message
     assert "outgoing" not in message and "draft ID" not in message
     assert SECRET not in message
+
+
+def test_lost_scheduled_change_response_directs_reconciliation():
+    from telegram_search_mcp.service import error_result
+
+    result = error_result(TimeoutError(SECRET), "apply_scheduled_message_change")
+    assert "retryable=false" in result["message"]
+    assert "same operation_id with get_scheduled_message_change_status" in result["message"]
+    assert SECRET not in result["message"]

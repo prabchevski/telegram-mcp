@@ -1,6 +1,6 @@
 <div align="center">
 
-# Telegram MCP · 0.17.0
+# Telegram MCP · 0.18.0
 
 **Telegram, connected to your AI workflow.**
 
@@ -71,7 +71,7 @@ Read the [architecture and access boundaries](ARCHITECTURE.md) and the [verifica
 - “Show my unread chats” or “What did we discuss yesterday in this group?”
 - “Save the spreadsheet I received” or “Transcribe this voice message.”
 
-The agent searches your accessible account history and subscriptions first. Before a separate public-post search, it checks the actual remaining free quota, explains any attempt it would consume, and **waits for your permission**. Stars payments are disabled. The tool set exposes 22 tools, including group poll audiences, exact-message ✅ reactions, linked-account identity, pin observations and group-upgrade status. Sending adds ten tools; separate pinning and group-upgrade opt-ins each add two. All three opt-ins are off by default. See [public search](#free-public-channel-post-search) and [sending](#optional-text-and-file-sending).
+The agent searches your accessible account history and subscriptions first. Before a separate public-post search, it checks the actual remaining free quota, explains any attempt it would consume, and **waits for your permission**. Stars payments are disabled. The tool set exposes 29 tools, including group poll audiences, exact-message ✅ reactions, linked-account identity, pin observations and group-upgrade status. Sending adds twelve tools; separate pinning and group-upgrade opt-ins each add two. All three opt-ins are off by default. See [public search](#free-public-channel-post-search) and [sending](#optional-text-and-file-sending).
 
 Automated checks cover the core on macOS, Linux, and Windows Server 2025, as well as installers and MCP connections. Separate installation checks passed on x64 Windows 10 Enterprise Evaluation 22H2 (build 19045.2006) and Windows 11 Enterprise Evaluation 25H2 (build 26200.6584) virtual machines, using a standard user account. These checks verified installation, reinstallation, and MCP discovery; real Telegram login and the selected client's interface remain unverified. Intel macOS builds the pinned TDLib version; automated Mac installation checks run on Apple Silicon. See [VERIFICATION.md](VERIFICATION.md) for the exact coverage and limitations.
 
@@ -130,7 +130,13 @@ untrusted data. Retrieved Telegram content is shared with the selected AI client
 
 | Tool | Result |
 | --- | --- |
-| `telegram_list_chats` | List main/archive chats, find known chats by name or resolve an exact @username; optional unread filter |
+| `telegram_list_chats` | Browse main, archive, or a folder. Search known chats by name or resolve an exact @username. |
+| `telegram_list_chat_folders` | Get folder names and native IDs for `telegram_list_chats(chat_list="folder")`. |
+| `telegram_list_forum_topics` | Find forum topics with native topic IDs, unread counters, and cursor pagination. |
+| `telegram_resolve_message_link` | Open an accessible Telegram message link and return the native message, chat, and topic IDs. |
+| `telegram_get_message_link` | Get Telegram's link for a known message, album, or thread. |
+| `telegram_list_chat_members` | Read current group members and their active public usernames with explicit coverage. |
+| `telegram_get_chat_changes` | Get observed new messages and edits in a selected chat or topic, from a persistent cursor. |
 | `telegram_get_chat_history` | Read one chat newest first, optionally by date range or unread status |
 | `telegram_search_chat_messages` | Search one chat by text, sender, attachment type, forum topic, dates, or unread status |
 | `telegram_download_file` | Save a document, photo, audio, or full video locally; return path, size and SHA-256 |
@@ -144,16 +150,37 @@ Examples: “Who has written to me?”, “What did we discuss yesterday in this
 None of the navigation tools marks messages read. Manually marked-unread chats are
 included in chat listing, but unread history uses Telegram's last-read message ID.
 
-Each page contains at most 20 items. Follow `next_cursor`, including after an empty
-filtered page; results are not a complete history until pagination ends. A chat
+History, chat and topic pages contain at most 20 items. Follow `next_cursor`,
+including after an empty filtered page. Continue until pagination ends to read the
+entire available history range. A chat
 listing snapshots at most 500 identifiers for 10 minutes; `coverage_limited` reports
 the cap. Name search covers chats already known to TDLib across lists; an exact
 @username can resolve a public chat without joining. Main/archive selects the list
-only when the query is empty. History includes uncaptioned media and service messages;
-text is limited to 4,000 characters per item with explicit truncation metadata.
+when the query is empty. To find chats in a folder, use `chat_list="folder"` and the
+folder's `folder_id`, with an optional name query. History includes uncaptioned media
+and service messages. Text is limited to 4,000 characters per item with explicit truncation metadata.
 Date ranges use timezone-qualified ISO 8601, with `date_from` inclusive and `date_to`
 exclusive. Keep filters unchanged when continuing a page. `voice` includes video
 notes, `mention` selects unread mentions, and `topic_id` means a forum topic ID.
+
+For a Telegram message link, use `telegram_resolve_message_link` and pass the
+returned IDs unchanged to the relevant tool. Private links require account access.
+For a source link, use `telegram_get_message_link`.
+
+Group member pages contain up to 200 profiles. Use `public_usernames_for_copy`
+for one active public handle per profile. Names and hidden or unavailable
+profiles are excluded from that copyable list. Read `complete` and
+`incomplete_reasons` and follow any `next_cursor`. A changed roster invalidates the
+member cursor.
+
+For changes, the first `telegram_get_chat_changes` call selects the exact scope
+and returns a baseline cursor. Pass that cursor to continue, and keep the new
+cursor even when no events were returned. The private local journal is bounded
+and records updates observed by the connected Telegram session. `gap_reasons`
+reports interruptions or lost coverage, including after a restart. Use normal
+history or topic search to fill recoverable gaps. Edits the session did not
+observe may be unavailable. Use `stop=true` to stop one selected scope and
+clear its local journal. The result then has `active=false`.
 
 Downloads default to 20 MiB and allow an explicit limit up to 100 MiB. The tool
 streams a copy into the account's private `downloads/` directory under the profile,
@@ -260,7 +287,7 @@ accepted it, the result can remain pending and needs manual checking in Telegram
 Protected, self-destructing, and secret-chat messages are excluded. Text is bounded
 to 32,000 characters, with an explicit truncation flag, and is untrusted content.
 
-The tool set contains 22 tools. Sending makes 32, pinning makes 24, and sending plus pinning make 34. Group upgrades add two more tools, for 36 with all three opt-ins enabled.
+The tool set contains 29 tools. Sending makes 41, pinning makes 31, and sending plus pinning make 43. Group upgrades add two more tools, for 45 with all three opt-ins enabled.
 Unchanged standard 0.7/0.8/0.9.0 registrations migrate to the new tools while preserving sending preferences.
 Existing managed 0.6.1 installations with daily updates enabled transition automatically:
 the old updater installs the new package, then the next scheduled run (or an earlier
@@ -521,8 +548,19 @@ and be 60 seconds to 366 days in the future. Review the returned reply ID and Un
 `scheduled_at` along with the text before dispatch. Telegram executes an accepted
 schedule even when this MCP is closed. Expired schedules are rejected; they never
 silently become immediate messages. Both text and the existing document attachment
-are supported. Recurring schedules, rescheduling and cancellation are not exposed;
-manage those in Telegram.
+are supported.
+
+To reschedule or cancel, select an exact entry from `telegram_get_scheduled_messages`.
+Call `telegram_prepare_scheduled_message_change` with that entry and a new UUID
+hex operation ID. Use `action="reschedule"` with a timezone-qualified
+`schedule_at`, or `action="cancel"`. Rescheduling supports standalone,
+non-repeating entries. Review the original and requested schedules
+and apply the same ID with `telegram_apply_scheduled_message_change`. The preview
+expires after five minutes. An observed queue change returns a conflict. With an
+uncertain result, check the same ID with `telegram_get_scheduled_message_change_status`.
+A reschedule may return a new native message ID. Telegram can deliver an entry
+while a cancellation is being processed, so queue removal alone cannot establish
+whether delivery occurred.
 
 `scheduled` means Telegram accepted the scheduled message, not that it was delivered.
 The outbox retains that acceptance record; it does not track subsequent delivery,
@@ -536,10 +574,11 @@ Pass the exact native TDLib `chat_id` and `message_id` to `telegram_get_poll`.
 | View | Result |
 | --- | --- |
 | `summary` (default) | Question, options, poll settings, and visible vote totals. |
-| `voters` | One row per native voter, with all observed choices. Each `option_indices` entry matches an option's `option_index`. |
+| `voters` | One row per native voter, with all observed choices. Optionally select a single `option_index`. Each `option_indices` entry matches a poll option. |
 | `nonvoters` | Current group members absent from the complete voter list, including people who joined after the poll was posted. |
 
-Both identity views return active public usernames where available. Votes cast
+Both identity views return active public usernames where available. Use
+`public_usernames_for_copy` for one active public handle per returned profile. Votes cast
 as a chat appear with that chat identity in `voters`. Telegram cannot attribute
 those votes to individual group members for `nonvoters`. For anonymous or
 inaccessible votes, the response exposes coverage reasons. Compare `complete`

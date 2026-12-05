@@ -11,6 +11,7 @@ import mimetypes
 import os
 import platform
 import queue
+import sqlite3
 import threading
 import time
 from dataclasses import dataclass
@@ -29,7 +30,7 @@ from .backend import (
     RawMessagePage,
 )
 from .keychain import get_secret
-from .paths import database_dir, ensure_runtime_layout, files_dir, lock_path
+from .paths import database_dir, ensure_runtime_layout, files_dir, lock_path, profile_root
 from .policy import Policy, PolicyError
 from .platform_support import open_private_file, open_owned_readonly, acquire_file_lock, release_file_lock
 from .tdjson import (
@@ -305,6 +306,7 @@ class TDLibBackend(WorkflowMethods):
         self._operation_lock = threading.Lock()
         self._outbox = None
         self._relay_outbox = None
+        self._chat_changes = None
         from .public_posts import PublicPostSearch
         self._public_posts = PublicPostSearch()
 
@@ -500,12 +502,30 @@ class TDLibBackend(WorkflowMethods):
             self._ready(Policy.load(self.profile))
         return {"ready": True}
 
+    def _chat_change_feed(self, session):
+        from .chat_changes import ChatChanges
+
+        if self._chat_changes is None:
+            feed = ChatChanges(profile_root(self.profile) / "chat-changes", session.user_id)
+            try:
+                feed.attach(session.client)
+            except Exception:
+                feed.close()
+                raise
+            self._chat_changes = feed
+        return self._chat_changes
+
     def close_sync(self) -> None:
         with self._operation_lock:
             with self._session_lock:
-                if self._session is not None:
-                    self._session.close()
-                    self._session = None
+                try:
+                    if self._chat_changes is not None:
+                        feed, self._chat_changes = self._chat_changes, None
+                        feed.close()
+                finally:
+                    if self._session is not None:
+                        self._session.close()
+                        self._session = None
 
     def _ready(self, policy: Policy, timeout: float = 30.0) -> TdlibSession:
         if policy.expected_user_id is None:
@@ -518,6 +538,13 @@ class TDLibBackend(WorkflowMethods):
                 self._session = candidate
                 try:
                     candidate.require_ready(timeout=timeout)
+                    if (profile_root(self.profile) / "chat-changes").is_dir():
+                        try:
+                            self._chat_change_feed(candidate)
+                        except (OSError, sqlite3.Error, RuntimeError, ValueError):
+                            # The change tool retries initialization and reports
+                            # the failure separately from other Telegram reads.
+                            pass
                 except BaseException:
                     candidate.close()
                     self._session = None

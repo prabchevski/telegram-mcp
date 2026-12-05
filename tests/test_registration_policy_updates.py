@@ -22,6 +22,7 @@ HISTORICAL_ENTRIES = (
     activation.initial_public_entry, activation.before_editing_entry, activation.before_pinning_entry,
     activation.before_relaying_entry, activation.before_group_upgrades_entry, activation.before_reactions_entry,
     activation.before_poll_audience_entry, activation.before_poll_views_entry,
+    activation.before_navigation_and_changes_entry,
 )
 
 
@@ -72,7 +73,7 @@ def test_known_historical_catalogs_migrate_both_clients_preserving_policy_and_ab
     assert result["skipped"] == []
     for client, path in paths.items():
         assert load_entry(client, path) == expected[client]
-        assert len(expected[client]["enabled_tools" if client == "codex" else "includeTools"]) == (32 if sending else 22)
+        assert len(expected[client]["enabled_tools" if client == "codex" else "includeTools"]) == (41 if sending else 29)
     assert activation.migrate(root) == {"status": "unchanged", "clients": [], "skipped": []}
     assert (root / installation.RECEIPT).read_bytes() == before_receipt
 
@@ -111,7 +112,7 @@ def test_pre_relaying_catalog_upgrade_preserves_client_policy(clients, monkeypat
     assert activation.migrate(root)["skipped"] == []
     for client, path in paths.items():
         assert load_entry(client, path) == expected[client]
-        assert len(expected[client]["enabled_tools" if client == "codex" else "includeTools"]) == 32 + 2 * pinning
+        assert len(expected[client]["enabled_tools" if client == "codex" else "includeTools"]) == 41 + 2 * pinning
 
 
 @pytest.mark.parametrize("preference", ["approve", "never", "absent"])

@@ -1,6 +1,20 @@
 """Canonical advertised tool names for every supported local client/platform."""
 REACTION_TOOLS = ("telegram_react_to_message", "telegram_get_reaction_status")
 
+NAVIGATION_AND_CHANGE_TOOLS = (
+    "telegram_resolve_message_link",
+    "telegram_get_message_link",
+    "telegram_list_chat_folders",
+    "telegram_list_forum_topics",
+    "telegram_list_chat_members",
+    "telegram_get_chat_changes",
+    "telegram_get_scheduled_message_change_status",
+)
+SCHEDULE_CHANGE_TOOLS = (
+    "telegram_prepare_scheduled_message_change",
+    "telegram_apply_scheduled_message_change",
+)
+
 DEFAULT_TOOLS = (
     "telegram_search_messages",
     "telegram_get_message",
@@ -23,6 +37,7 @@ DEFAULT_TOOLS = (
     "telegram_get_group_upgrade_status",
     *REACTION_TOOLS,
     "telegram_get_poll",
+    *NAVIGATION_AND_CHANGE_TOOLS,
 )
 
 GROUP_UPGRADE_TOOLS = (
@@ -52,6 +67,7 @@ OUTGOING_TOOLS = (
     "telegram_get_send_status",
     "telegram_set_chat_draft",
     *EDIT_TOOLS,
+    *SCHEDULE_CHANGE_TOOLS,
 )
 
 
