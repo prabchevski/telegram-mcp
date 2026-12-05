@@ -23,6 +23,11 @@ acceptance run on one owner-selected supergroup poll. The full voter union and
 member roster matched Telegram's reported counts. Candidate profile lookups
 completed. Draft writes were exercised only in tests.
 
+Use the installed Python with `scripts/verify-live-release.py --poll-message-id
+MESSAGE_ID --expected-user-id USER_ID` and the standard install, version,
+revision, and chat arguments to accept a published build. This scope calls only
+`telegram_get_me` and `telegram_get_poll_nonvoters` and reports aggregate counts.
+
 ## Version 0.15.1 — Secondary Codex allowlist, 2026-12-02
 
 Tests use disposable Codex configurations to cover additions, removals and a
