@@ -8,7 +8,8 @@ from telegram_search_mcp.poll_audience import PollAudienceRequest, get_poll_nonv
 from telegram_search_mcp.server import create_server
 from telegram_search_mcp.service_client import SharedTelegramBackend
 from telegram_search_mcp.tdjson import TdlibError
-from test_service import ThreadBackend, private_paths, running
+from test_read_service_regressions import private_paths
+from test_service import ThreadBackend, running
 
 TARGET = {"chat_id": -42, "message_id": 1048576}
 
