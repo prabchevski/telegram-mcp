@@ -209,9 +209,9 @@ request starts it again. Restart/reload clients to apply a new registration.
 
 In Codex CLI, inspect `codex mcp get telegram_search`. In Gemini CLI, use
 `gemini mcp list` and `/mcp`; the working directory must be trusted by Gemini.
-Standard MCP discovery exposes 21 tools before authorization, including exact-message ✅ reactions, navigation,
+Standard MCP discovery exposes 22 tools before authorization, including group poll audiences and exact-message ✅ reactions, navigation,
 local downloads, voice listing and speech recognition within requested chat-reading tasks. Opt-in
-sending adds ten tools, including forwards, inline bots and own-message editing. Separate pinning opt-in adds two (23 tools alone, 33 with sending). A separate group-upgrades opt-in adds two more (35 with all opt-ins); read-only identity, pin and migration-status observations are always available. See README.md for the three local opt-ins.
+sending adds ten tools, including forwards, inline bots and own-message editing. Separate pinning opt-in adds two (24 tools alone, 34 with sending). A separate group-upgrades opt-in adds two more (36 with all opt-ins); read-only identity, pin and migration-status observations are always available. See README.md for the three local opt-ins.
 
 | Situation | Action |
 | --- | --- |
@@ -247,7 +247,7 @@ Official references: [Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surfa
 ## Voice recognition and workflow tools
 
 Telegram-native transcription, navigation and local downloads are registered by default:
-21 tools, or 31 when sending and own-message editing are enabled. Stop the idle old service and restart the MCP client
+22 tools, or 32 when sending and own-message editing are enabled. Stop the idle old service and restart the MCP client
 after this upgrade. Apple Silicon uses a locked TDLib wheel; Intel builds pinned
 source once and reuses it. Keep the adopted profile and Keychain in place. Do not
 roll back the native library after it has upgraded the Telegram database.

@@ -11,8 +11,8 @@ By default, history acceptance requires more than twenty accessible messages.
 The explicit group-upgrade mode instead checks one existing operation's status
 for the selected old chat and expected new chat. It never prepares, applies or
 retries an upgrade, and does not read messages, history, context or searches.
-These are distinct acceptance scopes; a migration-status pass does not claim
-that live history pagination was checked.
+The poll mode checks the authorized identity and reads only one exact poll's
+audience. It reports counts and omits the poll text, candidate names and IDs.
 --output is the only explicit report-file write.
 """
 from __future__ import annotations
@@ -151,8 +151,18 @@ def acceptance_scope(args) -> str:
     """Validate explicit scope before initialization or any installed/live check."""
     operation_id = getattr(args, "group_upgrade_operation_id", None)
     new_chat_id = getattr(args, "expected_new_chat_id", None)
+    poll_message_id = getattr(args, "poll_message_id", None)
+    expected_user_id = getattr(args, "expected_user_id", None)
     require((operation_id is None) == (new_chat_id is None),
             "Group-upgrade operation ID and expected new chat ID must be supplied together")
+    if poll_message_id is not None or expected_user_id is not None:
+        require(operation_id is None and getattr(args, "query", None) is None,
+                "Poll acceptance cannot be combined with a query or upgrade status")
+        require(native_chat_id(args.chat_id) and args.chat_id < 0
+                and all(type(value) is int and 0 < value < 2**53
+                        for value in (poll_message_id, expected_user_id)),
+                "Poll acceptance requires native group, poll message and expected user IDs")
+        return "poll_audience"
     if operation_id is None:
         return "history"
     require(isinstance(operation_id, str) and re.fullmatch(r"[0-9a-f]{32}", operation_id) is not None,
@@ -183,6 +193,35 @@ async def group_upgrade_checks(client, chat_id: int, operation_id: str, new_chat
     return {"acceptance_scope": "existing_group_upgrade_status", "migration_status": "passed"}
 
 
+async def poll_checks(client, chat_id: int, message_id: int, user_id: int) -> dict:
+    from telegram_search_mcp.poll_audience import PollAudienceResult
+
+    identity = await call(client, "telegram_get_me", {})
+    require(type(identity.get("user_id")) is int and identity["user_id"] == user_id,
+            "The linked Telegram account does not match the requested user")
+    raw = await call(client, "telegram_get_poll_nonvoters", {"chat_id": chat_id, "message_id": message_id})
+    result = PollAudienceResult.model_validate(raw)
+    require((result.chat_id, result.message_id) == (chat_id, message_id), "Poll read returned another target")
+    require(result.complete and result.voters_complete and result.members_complete is True
+            and not result.incomplete_reasons and result.profiles_unavailable_count == 0,
+            "The selected poll did not yield a complete audience")
+    require(result.poll.total_voter_count == result.unique_voters_read
+            and result.reported_member_count is not None and result.user_members_read <= result.reported_member_count
+            and len(result.candidates) <= result.user_members_read
+            and all(option.voter_count == option.voters_read for option in result.poll.options),
+            "Poll audience counts did not reconcile")
+    handles = {handle.casefold() for row in result.candidates for handle in row.public_usernames}
+    require(len({row.user_id for row in result.candidates}) == len(result.candidates)
+            and all(row.profile_available for row in result.candidates)
+            and sum(bool(row.public_usernames) for row in result.candidates) == result.with_public_username_count
+            and all(re.fullmatch(r"@[A-Za-z0-9_]{1,32}", handle) for handle in handles),
+            "Poll candidate identities or usernames did not reconcile")
+    return {"acceptance_scope": "poll_audience", "members": result.user_members_read,
+            "voters": result.unique_voters_read, "nonvoters": len(result.candidates),
+            "with_public_username": result.with_public_username_count,
+            "distinct_public_usernames": len(handles), "coverage": "complete"}
+
+
 async def verify(args) -> dict:
     scope = acceptance_scope(args)
     from mcp import Client
@@ -206,6 +245,8 @@ async def verify(args) -> dict:
             if scope == "existing_group_upgrade_status":
                 checks = await group_upgrade_checks(client, args.chat_id,
                     args.group_upgrade_operation_id, args.expected_new_chat_id)
+            elif scope == "poll_audience":
+                checks = await poll_checks(client, args.chat_id, args.poll_message_id, args.expected_user_id)
             else:
                 checks = await read_checks(client, args.chat_id, args.query, args.pages)
             service = await check_service(args.version)
@@ -226,6 +267,10 @@ def main() -> int:
         help="Read only this existing upgrade operation instead of running history acceptance")
     parser.add_argument("--expected-new-chat-id", type=int,
         help="Expected migrated chat ID; required together with --group-upgrade-operation-id")
+    parser.add_argument("--poll-message-id", type=int,
+        help="Native message ID of the exact poll to read instead of running history acceptance")
+    parser.add_argument("--expected-user-id", type=int,
+        help="Expected linked Telegram user ID; required together with --poll-message-id")
     parser.add_argument("--query")
     parser.add_argument("--pages", type=int, default=5)
     parser.add_argument("--output", type=Path)

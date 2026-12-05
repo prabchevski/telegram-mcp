@@ -155,6 +155,7 @@ jobs:
           tests/test_runtime_storage.py
           tests/test_account_info.py
           tests/test_reactions.py
+          tests/test_poll_audience.py
           tests/test_pinning.py
           tests/test_pinning_native.py
           tests/test_pin_workflow_integration.py
@@ -180,6 +181,7 @@ jobs:
           tests/test_cli.py
           tests/test_codex_config.py
           tests/test_native_runtime.py::test_pinned_native_library_version_and_recognition_parser
+          tests/test_native_runtime.py::test_pinned_native_parser_finds_mentions_at_utf16_offsets
           tests/test_native_runtime.py::test_runtime_rejects_library_outside_pinned_build
       - name: Build and audit the source archive
         run: |

@@ -1,6 +1,6 @@
 <div align="center">
 
-# Telegram MCP · 0.15.1
+# Telegram MCP · 0.16.0
 
 **Telegram, connected to your AI workflow.**
 
@@ -71,7 +71,7 @@ Read the [architecture and access boundaries](ARCHITECTURE.md) and the [verifica
 - “Show my unread chats” or “What did we discuss yesterday in this group?”
 - “Save the spreadsheet I received” or “Transcribe this voice message.”
 
-The agent searches your accessible account history and subscriptions first. Before a separate public-post search, it checks the actual remaining free quota, explains any attempt it would consume, and **waits for your permission**. Stars payments are disabled. The tool set exposes 21 tools, including exact-message ✅ reactions, linked-account identity, pin observations and group-upgrade status. Sending adds ten tools; separate pinning and group-upgrade opt-ins each add two. All three opt-ins are off by default. See [public search](#free-public-channel-post-search) and [sending](#optional-text-and-file-sending).
+The agent searches your accessible account history and subscriptions first. Before a separate public-post search, it checks the actual remaining free quota, explains any attempt it would consume, and **waits for your permission**. Stars payments are disabled. The tool set exposes 22 tools, including group poll audiences, exact-message ✅ reactions, linked-account identity, pin observations and group-upgrade status. Sending adds ten tools; separate pinning and group-upgrade opt-ins each add two. All three opt-ins are off by default. See [public search](#free-public-channel-post-search) and [sending](#optional-text-and-file-sending).
 
 Automated checks cover the core on macOS, Linux, and Windows Server 2025, as well as installers and MCP connections. Separate installation checks passed on x64 Windows 10 Enterprise Evaluation 22H2 (build 19045.2006) and Windows 11 Enterprise Evaluation 25H2 (build 26200.6584) virtual machines, using a standard user account. These checks verified installation, reinstallation, and MCP discovery; real Telegram login and the selected client's interface remain unverified. Intel macOS builds the pinned TDLib version; automated Mac installation checks run on Apple Silicon. See [VERIFICATION.md](VERIFICATION.md) for the exact coverage and limitations.
 
@@ -136,6 +136,7 @@ untrusted data. Retrieved Telegram content is shared with the selected AI client
 | `telegram_download_file` | Save a document, photo, audio, or full video locally; return path, size and SHA-256 |
 | `telegram_get_message_thread` | Read a message's reply thread, including accessible channel comments |
 | `telegram_get_chat_draft` | Read the native Telegram draft and its version |
+| `telegram_get_poll_nonvoters` | Compare current group members with the voters of an exact poll and return active public usernames |
 | `telegram_get_scheduled_messages` | List messages already scheduled in Telegram, including their scheduled time |
 
 Examples: “Who has written to me?”, “What did we discuss yesterday in this group?”,
@@ -259,7 +260,7 @@ accepted it, the result can remain pending and needs manual checking in Telegram
 Protected, self-destructing, and secret-chat messages are excluded. Text is bounded
 to 32,000 characters, with an explicit truncation flag, and is untrusted content.
 
-The tool set contains 21 tools. Sending makes 31, pinning makes 23, and sending plus pinning make 33. Group upgrades add two more tools, for 35 with all three opt-ins enabled.
+The tool set contains 22 tools. Sending makes 32, pinning makes 24, and sending plus pinning make 34. Group upgrades add two more tools, for 36 with all three opt-ins enabled.
 Unchanged standard 0.7/0.8/0.9.0 registrations migrate to the new tools while preserving sending preferences.
 Existing managed 0.6.1 installations with daily updates enabled transition automatically:
 the old updater installs the new package, then the next scheduled run (or an earlier
@@ -425,7 +426,7 @@ Ten additional tools become available:
 | `telegram_prepare_inline_message` | Prepare one selected result for its already pinned recipient |
 | `telegram_send_message` | Send the previously reviewed draft to its pinned chat ID |
 | `telegram_get_send_status` | Check the same draft without creating another message |
-| `telegram_set_chat_draft` | Save or explicitly clear a native Telegram text draft for review in the Telegram app |
+| `telegram_set_chat_draft` | Save or explicitly clear a native Telegram text draft, with optional public username mentions |
 | `telegram_prepare_message_edit` | Preview the original message and replacement, pinned to the account and exact native IDs |
 | `telegram_edit_message` | Apply the prepared edit once if the original message still matches |
 | `telegram_get_edit_status` | Inspect or reconcile that same edit without dispatching another edit |
@@ -528,6 +529,24 @@ The outbox retains that acceptance record; it does not track subsequent delivery
 manual rescheduling or cancellation. Use `telegram_get_scheduled_messages` to inspect
 Telegram's current queue. A missing scheduled message alone does not prove delivery.
 
+### Group poll audience
+
+Pass the exact native TDLib `chat_id` and `message_id` from an accessible group
+poll to `telegram_get_poll_nonvoters`. The tool reads the voters of every option,
+deduplicates voters by native identity, and compares them with the current group
+roster. Each candidate has a user ID, display name when available, and a list
+`public_usernames` of active Telegram handles including the `@` prefix. An
+empty handle list may mean the person has no public username. Check
+`profile_available` to distinguish a profile that could not be resolved.
+
+Use `complete` and `incomplete_reasons` when reporting results. Anonymous or
+unreadable voter lists and votes cast as a chat yield no candidates. For limited member visibility,
+Telegram pagination limits, or missing profiles, the tool can return a partial
+result. Telegram votes and membership may change during the read. The result
+describes current membership at read time, including people who joined after the
+poll was posted. The tool uses the already accessible group and does not join it,
+vote, mark the chat read, or alter the draft.
+
 ### Native Telegram drafts
 
 “Prepare a reply that I can review on my phone” uses `telegram_get_chat_draft` followed
@@ -537,6 +556,10 @@ is rejected. Telegram has no atomic compare-and-set API, so simultaneous editing
 another device can still race with the operation. Existing non-text drafts are
 identified by `content_type`; replacing one must be an explicit user choice.
 An empty text explicitly clears the draft. A forum topic and reply target are optional.
+For a draft with public handles, copy the verified `@username` tokens into
+`text` and pass `parse_mentions: true`. TDLib formats recognized usernames as
+native mention entities using UTF-16 offsets. Display names do not resolve to
+user IDs through this option. Omit the option for the original plain-text behavior.
 
 Generate one UUID hex `operation_id` and reuse it on retries. Its account-bound record
 is saved before dispatch, so a timeout/restart never blindly reapplies a draft over

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.16.0 — Group poll audience and draft mentions
+
+- Add `telegram_get_poll_nonvoters` for one accessible group poll. Compare the
+  deduplicated voter list against current members and return candidates with
+  their active public usernames and explicit coverage flags.
+- Add optional `parse_mentions` to native text drafts. TDLib parses public
+  username mentions using UTF-16 offsets. Existing version checks, reply targets,
+  and operation records remain compatible.
+- Refresh managed 0.15 tool allowlists while preserving client approval settings.
+  Discovery is 22 by default and 36 with all existing opt-ins.
+
 ## 0.15.1 — 2026-12-02
 
 - On macOS, optionally synchronize the Telegram MCP tool allowlist into one

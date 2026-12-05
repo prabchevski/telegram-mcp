@@ -96,3 +96,21 @@ def test_background_native_build_is_serialized(monkeypatch, tmp_path):
         assert runtime.prepare_cache(root, background=True) is None
     finally:
         os.close(descriptor)
+
+
+def test_pinned_native_parser_finds_mentions_at_utf16_offsets():
+    from telegram_search_mcp.chat_drafts import mention_entities
+
+    if platform.system() == "Darwin" and platform.machine() == "x86_64":
+        pytest.skip("Intel runtime is compiled by the installer")
+    library = bundled_candidates()[0]
+    verify(library)
+    transport = CtypesTdJsonTransport(library, log_verbosity=0)
+    value = "🧑‍💻 @public_name, mail@example.com and 🥂@other_name"
+    entities = mention_entities(transport, value)
+    utf16 = value.encode("utf-16-le")
+    assert [e["offset"] for e in entities] == [6, 43]
+    assert all(e["type"]["@type"] == "textEntityTypeMention" for e in entities)
+    assert [
+        utf16[e["offset"] * 2:(e["offset"] + e["length"]) * 2].decode("utf-16-le") for e in entities
+    ] == ["@public_name", "@other_name"]

@@ -254,3 +254,60 @@ async def test_existing_history_acceptance_still_requires_second_page():
     client.rows = client.rows[:20]
     with pytest.raises(runner.AcceptanceError, match="more than twenty"):
         await runner.read_checks(client, OLD_CHAT_ID, None, 5)
+
+
+@pytest.mark.parametrize("poll, user, query, upgrade", [
+    (1, None, None, False), (None, 1, None, False), (0, 1, None, False),
+    (1, 1, "needle", False), (1, 1, None, True),
+])
+def test_invalid_poll_scope_rejected_before_connection(poll, user, query, upgrade):
+    with pytest.raises(runner.AcceptanceError, match="[Pp]oll acceptance"):
+        runner.acceptance_scope(SimpleNamespace(chat_id=OLD_CHAT_ID,
+            poll_message_id=poll, expected_user_id=user, query=query,
+            group_upgrade_operation_id=OPERATION_ID if upgrade else None,
+            expected_new_chat_id=NEW_CHAT_ID if upgrade else None))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", [None, "identity", "target", "coverage", "counts"])
+async def test_poll_acceptance_is_scoped_and_count_only(failure):
+    from telegram_search_mcp.navigation import text
+    from telegram_search_mcp.poll_audience import PollAudienceResult
+
+    class PollClient:
+        def __init__(self):
+            self.calls = []
+
+        async def call_tool(self, tool, params):
+            self.calls.append((tool, params))
+            if tool == "telegram_get_me":
+                return SimpleNamespace(is_error=False, structured_content={"user_id": 8 if failure == "identity" else 7})
+            assert tool == "telegram_get_poll_nonvoters"
+            assert params == {"chat_id": OLD_CHAT_ID, "message_id": 1048576}
+            result = PollAudienceResult(
+                chat_id=OLD_CHAT_ID, message_id=1 if failure == "target" else 1048576,
+                poll={"question": text("private question"), "type": "pollTypeRegular",
+                      "is_anonymous": False, "can_get_voters": True, "allows_multiple_answers": True,
+                      "is_closed": True, "total_voter_count": 1,
+                      "options": [{"option_index": 0, "text": text("private option"),
+                                   "voter_count": 1, "voters_read": 0 if failure == "counts" else 1}]},
+                complete=failure != "coverage", voters_complete=True, members_complete=True,
+                incomplete_reasons=[], unique_voters_read=1, chat_voters_read=0,
+                reported_member_count=2, user_members_read=2, profiles_unavailable_count=0,
+                candidates=[{"user_id": 8, "display_name": text("private name"),
+                             "public_usernames": ["@private_handle"], "profile_available": True}],
+                with_public_username_count=1)
+            return SimpleNamespace(is_error=False, structured_content=result.model_dump(mode="json"))
+
+    client = PollClient()
+    if failure:
+        with pytest.raises(runner.AcceptanceError):
+            await runner.poll_checks(client, OLD_CHAT_ID, 1048576, 7)
+        assert len(client.calls) == (1 if failure == "identity" else 2)
+        return
+    report = await runner.poll_checks(client, OLD_CHAT_ID, 1048576, 7)
+    assert report == {"acceptance_scope": "poll_audience", "members": 2, "voters": 1,
+                      "nonvoters": 1, "with_public_username": 1, "distinct_public_usernames": 1,
+                      "coverage": "complete"}
+    assert "private" not in json.dumps(report)
+    assert [tool for tool, _ in client.calls] == ["telegram_get_me", "telegram_get_poll_nonvoters"]

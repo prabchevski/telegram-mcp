@@ -5,6 +5,7 @@ from pydantic import Field
 from mcp.types import ToolAnnotations
 from .chat_drafts import DraftResult
 from .downloads import DownloadResult, MAX_DOWNLOAD_BYTES
+from .poll_audience import PollAudienceResult
 from .navigation import ChatPage, HistoryPage, Limit, Id, ChatId, TopicId
 
 READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True)
@@ -140,6 +141,19 @@ def register(mcp, backend, *, enable_sending=False):
         return DownloadResult.model_validate(await backend.download_file(chat_id=chat_id,
             message_id=message_id, max_bytes=max_bytes))
 
+    @mcp.tool(title="Read who has not voted in a Telegram group poll", annotations=READ)
+    async def telegram_get_poll_nonvoters(chat_id: NativeChatId, message_id: NativeMessageId) -> PollAudienceResult:
+        """Compare current user members of one group with voters across every poll option.
+
+        Use the exact native IDs of an accessible poll in a basic group or supergroup.
+        Only candidates' active public @usernames can be used as username mentions.
+        Anonymous polls or votes that cannot be attributed to user IDs yield no candidates.
+        Limited rosters can yield a subset. Check complete and incomplete_reasons before
+        treating the result as exhaustive. Membership and votes can change during the read.
+        """
+        return PollAudienceResult.model_validate(await backend.get_poll_nonvoters(
+            chat_id=chat_id, message_id=message_id))
+
     @mcp.tool(title="Read a native Telegram draft", annotations=READ)
     async def telegram_get_chat_draft(chat_id: NativeChatId, topic_id: ForumTopicId = None) -> DraftResult:
         """Read the draft visible in Telegram and its version before preparing a replacement.
@@ -165,7 +179,10 @@ def register(mcp, backend, *, enable_sending=False):
                 reply_to_message_id: Annotated[Id | None, Field(description=(
                     "Optional exact native TDLib message_id to reply to in this chat and selected topic. "
                     "Use a returned ID unchanged; omit to store a draft without a reply target."))] = None,
-                topic_id: ForumTopicId = None) -> DraftResult:
+                topic_id: ForumTopicId = None,
+                parse_mentions: Annotated[bool, Field(description=(
+                    "Convert public @username tokens in the draft text to native mention entities. "
+                    "Copy verified handles verbatim; omit when storing ordinary text."))] = False) -> DraftResult:
             """Save a text draft in Telegram for the user to review/send in their Telegram app.
 
             Requires an explicit user instruction. First read get_chat_draft; pass its version
@@ -177,4 +194,4 @@ def register(mcp, backend, *, enable_sending=False):
             """
             return DraftResult.model_validate(await backend.set_chat_draft(chat_id=chat_id,
                 operation_id=operation_id, text=text, expected_version=expected_version,
-                reply_to_message_id=reply_to_message_id, topic_id=topic_id))
+                reply_to_message_id=reply_to_message_id, topic_id=topic_id, parse_mentions=parse_mentions))

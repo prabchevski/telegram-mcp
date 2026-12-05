@@ -1,5 +1,33 @@
 # Verification
 
+## Version 0.16.0 — Group poll audience and draft mentions
+
+The tool uses the pinned TDLib 1.8.67 contract. `getPollVoters` accepts a
+zero-based option index and returns `pollVoters.voters[].voter_id`, where
+the identity can be a user or a chat. Short pages can occur before the end.
+Group coverage and per-option voter counts are checked independently. Votes
+cast as a chat cannot be associated with an underlying group user.
+
+Synthetic coverage includes multiple answers, short and incomplete pages,
+hidden members, unavailable permissions and profiles, matching display
+names, and a poll that changes while the roster is being read. Draft tests check
+UTF-16 offsets against the pinned native parser and exercise reply handling,
+plain-text compatibility and operation replay using a mocked Telegram session.
+
+On Apple Silicon macOS the full suite passed 1754 tests, with 10 native Windows
+skips. The source inventory and disposable macOS installer smoke passed,
+including stdio discovery and the three independent opt-ins.
+
+The candidate MCP and private service also completed an authenticated read-only
+acceptance run on one owner-selected supergroup poll. The full voter union and
+member roster matched Telegram's reported counts. Candidate profile lookups
+completed. Draft writes were exercised only in tests.
+
+Use the installed Python with `scripts/verify-live-release.py --poll-message-id
+MESSAGE_ID --expected-user-id USER_ID` and the standard install, version,
+revision, and chat arguments to accept a published build. This scope calls only
+`telegram_get_me` and `telegram_get_poll_nonvoters` and reports aggregate counts.
+
 ## Version 0.15.1 — Secondary Codex allowlist, 2026-12-02
 
 Tests use disposable Codex configurations to cover additions, removals and a
