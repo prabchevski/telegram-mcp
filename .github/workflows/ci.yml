@@ -156,6 +156,7 @@ jobs:
           tests/test_account_info.py
           tests/test_reactions.py
           tests/test_poll_audience.py
+          tests/test_poll_views.py
           tests/test_pinning.py
           tests/test_pinning_native.py
           tests/test_pin_workflow_integration.py

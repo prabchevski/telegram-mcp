@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from collections import Counter
 from datetime import datetime, timezone
 import hashlib
 import importlib.util
@@ -194,31 +195,57 @@ async def group_upgrade_checks(client, chat_id: int, operation_id: str, new_chat
 
 
 async def poll_checks(client, chat_id: int, message_id: int, user_id: int) -> dict:
-    from telegram_search_mcp.poll_audience import PollAudienceResult
+    from telegram_search_mcp.poll_audience import PollResult
 
     identity = await call(client, "telegram_get_me", {})
     require(type(identity.get("user_id")) is int and identity["user_id"] == user_id,
             "The linked Telegram account does not match the requested user")
-    raw = await call(client, "telegram_get_poll_nonvoters", {"chat_id": chat_id, "message_id": message_id})
-    result = PollAudienceResult.model_validate(raw)
-    require((result.chat_id, result.message_id) == (chat_id, message_id), "Poll read returned another target")
-    require(result.complete and result.voters_complete and result.members_complete is True
-            and not result.incomplete_reasons and result.profiles_unavailable_count == 0,
-            "The selected poll did not yield a complete audience")
-    require(result.poll.total_voter_count == result.unique_voters_read
-            and result.reported_member_count is not None and result.user_members_read <= result.reported_member_count
-            and len(result.candidates) <= result.user_members_read
-            and all(option.voter_count == option.voters_read for option in result.poll.options),
-            "Poll audience counts did not reconcile")
-    handles = {handle.casefold() for row in result.candidates for handle in row.public_usernames}
-    require(len({row.user_id for row in result.candidates}) == len(result.candidates)
-            and all(row.profile_available for row in result.candidates)
-            and sum(bool(row.public_usernames) for row in result.candidates) == result.with_public_username_count
+    views = {}
+    for view in ("summary", "voters", "nonvoters"):
+        raw = await call(client, "telegram_get_poll", {"chat_id": chat_id, "message_id": message_id, "view": view})
+        result = PollResult.model_validate(raw)
+        require((result.chat_id, result.message_id, result.view) == (chat_id, message_id, view),
+                "Poll read returned another target or view")
+        require(result.complete and not result.incomplete_reasons, "The selected poll did not yield complete results")
+        views[view] = result
+
+    summary, votes, audience = (views[view] for view in ("summary", "voters", "nonvoters"))
+    require(summary.voters is None and summary.candidates is None and votes.voters is not None
+            and votes.candidates is None and audience.voters is None and audience.candidates is not None,
+            "Poll view returned identities outside its scope")
+    require(votes.voters_complete is True and audience.voters_complete is True and audience.members_complete is True
+            and audience.profiles_unavailable_count == votes.profiles_unavailable_count == 0,
+            "The selected poll did not yield complete voters and audience")
+    total = summary.poll.total_voter_count
+    require(total == votes.poll.total_voter_count == audience.poll.total_voter_count
+            == votes.unique_voters_read == audience.unique_voters_read == len(votes.voters),
+            "Unique voter counts did not reconcile")
+
+    def options(result):
+        return [(option.option_index, option.option_id, option.voter_count) for option in result.poll.options]
+
+    require(options(summary) == options(votes) == options(audience), "Poll options changed between views")
+    known_indices = {index for index, _, _ in options(votes)}
+    observed = Counter(index for row in votes.voters for index in row.option_indices)
+    require(set(observed) <= known_indices and all(
+        0 < len(set(row.option_indices)) == len(row.option_indices) for row in votes.voters
+    ) and all(observed[option.option_index] == option.voter_count == option.voters_read for option in votes.poll.options),
+        "The voter choices did not match the option counts")
+
+    voters = {(row.sender_type, row.sender_id) for row in votes.voters}
+    candidates = {("user", row.user_id) for row in audience.candidates}
+    require(len(voters) == len(votes.voters) and len(candidates) == len(audience.candidates)
+            and voters.isdisjoint(candidates) and audience.reported_member_count is not None
+            and audience.user_members_read is not None
+            and len(candidates) <= audience.user_members_read <= audience.reported_member_count,
+            "Poll candidate identities or counts did not reconcile")
+    handles = {handle.casefold() for row in audience.candidates for handle in row.public_usernames}
+    require(sum(bool(row.public_usernames) for row in audience.candidates) == audience.with_public_username_count
             and all(re.fullmatch(r"@[A-Za-z0-9_]{1,32}", handle) for handle in handles),
-            "Poll candidate identities or usernames did not reconcile")
-    return {"acceptance_scope": "poll_audience", "members": result.user_members_read,
-            "voters": result.unique_voters_read, "nonvoters": len(result.candidates),
-            "with_public_username": result.with_public_username_count,
+            "Poll candidate usernames did not reconcile")
+    return {"acceptance_scope": "poll_audience", "members": audience.user_members_read,
+            "voters": total, "choices": sum(observed.values()), "nonvoters": len(candidates),
+            "with_public_username": audience.with_public_username_count,
             "distinct_public_usernames": len(handles), "coverage": "complete"}
 
 

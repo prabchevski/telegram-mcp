@@ -5,7 +5,7 @@ from pydantic import Field
 from mcp.types import ToolAnnotations
 from .chat_drafts import DraftResult
 from .downloads import DownloadResult, MAX_DOWNLOAD_BYTES
-from .poll_audience import PollAudienceResult
+from .poll_audience import PollResult, PollView
 from .navigation import ChatPage, HistoryPage, Limit, Id, ChatId, TopicId
 
 READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=True)
@@ -141,18 +141,19 @@ def register(mcp, backend, *, enable_sending=False):
         return DownloadResult.model_validate(await backend.download_file(chat_id=chat_id,
             message_id=message_id, max_bytes=max_bytes))
 
-    @mcp.tool(title="Read who has not voted in a Telegram group poll", annotations=READ)
-    async def telegram_get_poll_nonvoters(chat_id: NativeChatId, message_id: NativeMessageId) -> PollAudienceResult:
-        """Compare current user members of one group with voters across every poll option.
+    @mcp.tool(title="Read a Telegram poll and its votes or nonvoters", annotations=READ)
+    async def telegram_get_poll(chat_id: NativeChatId, message_id: NativeMessageId,
+            view: Annotated[PollView, Field(description=(
+                "summary reads the poll and visible totals. voters lists who voted and which options they chose. "
+                "nonvoters compares current group members with the complete voter list."))] = "summary") -> PollResult:
+        """Read one accessible poll using exact native chat and message IDs.
 
-        Use the exact native IDs of an accessible poll in a basic group or supergroup.
-        Only candidates' active public @usernames can be used as username mentions.
-        Anonymous polls or votes that cannot be attributed to user IDs yield no candidates.
-        Limited rosters can yield a subset. Check complete and incomplete_reasons before
-        treating the result as exhaustive. Membership and votes can change during the read.
+        In voters, one row represents one native sender; option_indices refer to
+        poll.options[].option_index. In nonvoters, only current group members are
+        considered. Poll anonymity and Telegram access restrictions still apply.
+        Check complete and incomplete_reasons before treating any list as exhaustive.
         """
-        return PollAudienceResult.model_validate(await backend.get_poll_nonvoters(
-            chat_id=chat_id, message_id=message_id))
+        return PollResult.model_validate(await backend.get_poll(chat_id=chat_id, message_id=message_id, view=view))
 
     @mcp.tool(title="Read a native Telegram draft", annotations=READ)
     async def telegram_get_chat_draft(chat_id: NativeChatId, topic_id: ForumTopicId = None) -> DraftResult:

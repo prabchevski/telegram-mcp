@@ -6,7 +6,7 @@ WORKFLOW_OPERATIONS = frozenset({"list_chats", "get_chat_history", "search_chat_
     "get_me", "get_pin_info", "pin_message", "unpin_message", "get_pin_status",
     "get_inline_bot_results", "prepare_forward", "prepare_inline_message",
     "prepare_group_upgrade", "upgrade_group", "get_group_upgrade_status",
-    "react_to_message", "get_reaction_status", "get_poll_nonvoters"})
+    "react_to_message", "get_reaction_status", "get_poll"})
 
 
 def contracts():
@@ -20,8 +20,8 @@ def contracts():
     from .models import OutgoingResult
     from .group_upgrades import PrepareGroupUpgradeRequest, GroupUpgradeRequest, GroupUpgradeResult
     from .reactions import ReactionRequest, ReactionStatusRequest, ReactionResult
-    from .poll_audience import PollAudienceRequest, PollAudienceResult
-    return ({**REQUESTS, "get_poll_nonvoters": PollAudienceRequest, "download_file": DownloadRequest, "get_chat_draft": DraftRequest, "set_chat_draft": SetDraftRequest,
+    from .poll_audience import PollRequest, PollResult
+    return ({**REQUESTS, "get_poll": PollRequest, "download_file": DownloadRequest, "get_chat_draft": DraftRequest, "set_chat_draft": SetDraftRequest,
              "prepare_message_edit": PrepareEditRequest, "edit_message": EditRequest, "get_edit_status": EditRequest,
              "get_me": MeRequest, "get_pin_info": PinInfoRequest, "pin_message": PinRequest,
              "unpin_message": UnpinRequest, "get_pin_status": PinStatusRequest,
@@ -30,7 +30,7 @@ def contracts():
              "prepare_group_upgrade": PrepareGroupUpgradeRequest,
              "upgrade_group": GroupUpgradeRequest, "get_group_upgrade_status": GroupUpgradeRequest,
              "react_to_message": ReactionRequest, "get_reaction_status": ReactionStatusRequest},
-            {**RESULTS, "get_poll_nonvoters": PollAudienceResult, "download_file": DownloadResult, "get_chat_draft": DraftResult, "set_chat_draft": DraftResult,
+            {**RESULTS, "get_poll": PollResult, "download_file": DownloadResult, "get_chat_draft": DraftResult, "set_chat_draft": DraftResult,
              "prepare_message_edit": EditResult, "edit_message": EditResult, "get_edit_status": EditResult,
              "get_me": MeResult, "get_pin_info": PinInfoResult, "pin_message": PinResult,
              "unpin_message": PinResult, "get_pin_status": PinResult,
@@ -96,8 +96,8 @@ class WorkflowMethods:
     async def get_edit_status(self, **params) -> dict:
         return await self._workflow("get_edit_status", params)
 
-    async def get_poll_nonvoters(self, **params) -> dict:
-        return await self._workflow("get_poll_nonvoters", params)
+    async def get_poll(self, **params) -> dict:
+        return await self._workflow("get_poll", params)
 
     async def get_chat_draft(self, **params) -> dict:
         return await self._workflow("get_chat_draft", params)
@@ -190,9 +190,9 @@ def execute(backend, session, operation, params):
             raise ValueError("Editing account changed; restart the service")
         method = {"prepare_message_edit": "prepare", "edit_message": "apply", "get_edit_status": "status"}[operation]
         return getattr(backend._message_edits, method)(session, **request.model_dump())
-    if operation == "get_poll_nonvoters":
-        from .poll_audience import get_poll_nonvoters
-        return get_poll_nonvoters(session, request)
+    if operation == "get_poll":
+        from .poll_audience import get_poll
+        return get_poll(session, request)
     if operation == "get_chat_draft":
         return result(request, current(session, request))
     if operation == "set_chat_draft":

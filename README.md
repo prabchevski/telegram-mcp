@@ -1,6 +1,6 @@
 <div align="center">
 
-# Telegram MCP · 0.16.0
+# Telegram MCP · 0.17.0
 
 **Telegram, connected to your AI workflow.**
 
@@ -136,7 +136,7 @@ untrusted data. Retrieved Telegram content is shared with the selected AI client
 | `telegram_download_file` | Save a document, photo, audio, or full video locally; return path, size and SHA-256 |
 | `telegram_get_message_thread` | Read a message's reply thread, including accessible channel comments |
 | `telegram_get_chat_draft` | Read the native Telegram draft and its version |
-| `telegram_get_poll_nonvoters` | Compare current group members with the voters of an exact poll and return active public usernames |
+| `telegram_get_poll` | Read a poll summary, voters and their choices, or current group members who have not voted |
 | `telegram_get_scheduled_messages` | List messages already scheduled in Telegram, including their scheduled time |
 
 Examples: “Who has written to me?”, “What did we discuss yesterday in this group?”,
@@ -529,23 +529,25 @@ The outbox retains that acceptance record; it does not track subsequent delivery
 manual rescheduling or cancellation. Use `telegram_get_scheduled_messages` to inspect
 Telegram's current queue. A missing scheduled message alone does not prove delivery.
 
-### Group poll audience
+### Telegram polls
 
-Pass the exact native TDLib `chat_id` and `message_id` from an accessible group
-poll to `telegram_get_poll_nonvoters`. The tool reads the voters of every option,
-deduplicates voters by native identity, and compares them with the current group
-roster. Each candidate has a user ID, display name when available, and a list
-`public_usernames` of active Telegram handles including the `@` prefix. An
-empty handle list may mean the person has no public username. Check
-`profile_available` to distinguish a profile that could not be resolved.
+Pass the exact native TDLib `chat_id` and `message_id` to `telegram_get_poll`.
 
-Use `complete` and `incomplete_reasons` when reporting results. Anonymous or
-unreadable voter lists and votes cast as a chat yield no candidates. For limited member visibility,
-Telegram pagination limits, or missing profiles, the tool can return a partial
-result. Telegram votes and membership may change during the read. The result
-describes current membership at read time, including people who joined after the
-poll was posted. The tool uses the already accessible group and does not join it,
-vote, mark the chat read, or alter the draft.
+| View | Result |
+| --- | --- |
+| `summary` (default) | Question, options, poll settings, and visible vote totals. |
+| `voters` | One row per native voter, with all observed choices. Each `option_indices` entry matches an option's `option_index`. |
+| `nonvoters` | Current group members absent from the complete voter list, including people who joined after the poll was posted. |
+
+Both identity views return active public usernames where available. Votes cast
+as a chat appear with that chat identity in `voters`. Telegram cannot attribute
+those votes to individual group members for `nonvoters`. For anonymous or
+inaccessible votes, the response exposes coverage reasons. Compare `complete`
+and `incomplete_reasons` before treating a list as exhaustive. Membership and
+votes can change during the read.
+
+Existing callers of `telegram_get_poll_nonvoters` should pass
+`view="nonvoters"` to `telegram_get_poll` with the same native IDs.
 
 ### Native Telegram drafts
 
