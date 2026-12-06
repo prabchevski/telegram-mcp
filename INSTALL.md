@@ -191,8 +191,9 @@ in a new chat. Do not report missing authorization as success.
   app needs a restart, complete everything else and leave one clear instruction:
   restart, enable Telegram MCP, and open a new chat.
 - Perform MCP initialization and `tools/list` when available: **29 tools** by
-  default, **32** with sending, **24** with pinning and **34** with sending plus pinning. A separate group-upgrades opt-in adds two, for **36** with all opt-ins. This does not require reading
-  messages. Writing a registration file alone does not verify an MCP connection.
+  default, **41** with sending, **31** with pinning, and **43** with sending and
+  pinning. The group-upgrades opt-in adds two tools, for **45** with all opt-ins.
+  MCP discovery can verify the connection without reading messages.
 - Check `doctor --connect` after login. Do not run old TDLib against a database
   already upgraded by a newer version. Active service operations must finish
   before switching versions; a new client can replace an idle old service normally.
