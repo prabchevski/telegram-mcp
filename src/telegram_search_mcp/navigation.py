@@ -22,6 +22,7 @@ def nonzero(value: int) -> int:
 
 Id = Annotated[int, Field(strict=True, ge=1, lt=2**53)]
 TopicId = Annotated[int, Field(strict=True, ge=1, lt=2**31)]
+FolderId = Annotated[int, Field(strict=True, ge=2, lt=2**31)]
 ChatId = Annotated[int, Field(strict=True, gt=-(2**53), lt=2**53), AfterValidator(nonzero)]
 Limit = Annotated[int, Field(strict=True, ge=1, le=20)]
 FILTERS = {"all": None, "document": "Document", "photo": "Photo", "video": "Video",
@@ -34,10 +35,17 @@ class Request(BaseModel):
 
 class ChatListRequest(Request):
     query: str = Field(default="", max_length=200)
-    chat_list: Literal["main", "archive"] = "main"
+    chat_list: Literal["main", "archive", "folder"] = "main"
+    folder_id: FolderId | None = None
     unread_only: bool = False
     cursor: str | None = Field(default=None, max_length=512)
     limit: Limit = 20
+
+    @model_validator(mode="after")
+    def folder_scope(self):
+        if (self.chat_list == "folder") != (self.folder_id is not None):
+            raise ValueError('folder_id is required exactly when chat_list="folder"')
+        return self
 
 
 def timestamp(value: str | None) -> int | None:
@@ -108,6 +116,7 @@ class ChatPage(OutputModel):
     next_cursor: str | None
     scope: str
     coverage_limited: bool
+    folder_id: FolderId | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class HistoryMessage(MessageRecord):
@@ -200,14 +209,70 @@ def cursor_position(cursor: str | None, fingerprint: str) -> int:
         raise CursorError("Invalid cursor or changed filters; start a new search") from None
 
 
+def _folder_chat_ids(session, folder_id: int, query: str, deadline: float) -> tuple[list[int], bool]:
+    chat_list = {"@type": "chatListFolder", "chat_folder_id": folder_id}
+    ids = []
+    exhausted = False
+    for _ in range(5):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        try:
+            session.request({"@type": "loadChats", "chat_list": chat_list, "limit": 100},
+                            timeout=min(remaining, 8))
+        except TdlibError as exc:
+            if exc.code == 400 and exc.message == "Chat list not found":
+                raise ValueError("The selected Telegram chat folder is unavailable") from None
+            if exc.code != 404:
+                raise
+            exhausted = True
+
+        # loadChats yields updates, never IDs. An OK may load fewer than requested;
+        # an empty initial getChats can also be just an unopened folder.
+        response = session.request({"@type": "getChats", "chat_list": chat_list, "limit": 501},
+                                   timeout=max(1, min(8, deadline - time.monotonic())))
+        ids = list(dict.fromkeys(response["chat_ids"]))
+        if exhausted or len(ids) > 500:
+            break
+
+    limited = not exhausted or len(ids) > 500
+    ids = ids[:500]
+    if query and ids:
+        # Keep native folder order and scope even for @username queries.
+        response = session.request({"@type": "searchChats", "query": query, "type_filter": None, "limit": 500},
+                                   timeout=max(1, min(8, deadline - time.monotonic())))
+        matches = set(response["chat_ids"])
+        limited |= response.get("total_count", len(matches)) > len(matches)
+        ids = [chat_id for chat_id in ids if chat_id in matches]
+    return ids, limited
+
+
+def _folder_username_matches(session, chat: dict, username: str, timeout: float) -> bool:
+    chat_type = chat["type"]
+    if chat_type["@type"] == "chatTypePrivate":
+        request = {"@type": "getUser", "user_id": chat_type["user_id"]}
+    elif chat_type["@type"] == "chatTypeSupergroup":
+        request = {"@type": "getSupergroup", "supergroup_id": chat_type["supergroup_id"]}
+    else:
+        return False
+    profile = session.request(request, timeout=timeout)
+    active_usernames = (profile.get("usernames") or {}).get("active_usernames", [])
+    return any(active.casefold() == username for active in active_usernames)
+
+
 class Navigation:
     def __init__(self):
         self.snapshots: dict[str, tuple] = {}
 
     def list_chats(self, session, request: ChatListRequest) -> dict:
-        digest = fingerprint(request.model_dump(), session.user_id)
+        params = request.model_dump()
+        if request.folder_id is None:
+            params.pop("folder_id")
+        digest = fingerprint(params, session.user_id)
         now = time.monotonic()
         deadline = now + 40
+        query = request.query.strip()
+        folder_username = query[1:].casefold() if request.folder_id is not None and query.startswith("@") else None
         self.snapshots = {k: v for k, v in self.snapshots.items() if v[0] > now}
         if request.cursor:
             try:
@@ -220,34 +285,44 @@ class Navigation:
                 from .tdlib_backend import CursorError
                 raise CursorError("Chat cursor expired or filters changed; start a new listing") from None
         else:
-            query = request.query.strip()
-            if query.startswith("@"):
+            if request.folder_id is not None:
+                ids, limited = _folder_chat_ids(session, request.folder_id, query.removeprefix("@"), deadline)
+            elif query.startswith("@"):
                 chat = session.request({"@type": "searchPublicChat", "username": query[1:]})
                 ids = [chat["id"]]
+                limited = False
             else:
                 payload = ({"@type": "searchChats", "query": query, "type_filter": None, "limit": 500} if query else
                            {"@type": "getChats", "chat_list": {"@type": "chatListArchive" if request.chat_list == "archive" else "chatListMain"}, "limit": 500})
                 ids = list(dict.fromkeys(session.request(payload).get("chat_ids", [])))[:500]
-            limited = len(ids) >= 500
+                limited = len(ids) >= 500
             token, offset = uuid.uuid4().hex, 0
             if len(self.snapshots) >= 16:
                 self.snapshots.pop(next(iter(self.snapshots)))
             self.snapshots[token] = (now + 600, digest, ids, limited)
         items, scanned = [], 0
         while offset < len(ids) and len(items) < request.limit and scanned < 60 and time.monotonic() < deadline:
-            chat = session.get_chat(ids[offset], timeout=max(1, min(5, deadline - time.monotonic())))
+            chat_id = ids[offset]
+            chat = session.get_chat(chat_id, timeout=max(1, min(5, deadline - time.monotonic())))
             offset += 1
             scanned += 1
+            if request.folder_id is not None and chat.get("id") != chat_id:
+                raise TdlibProtocolError("TDLib returned a chat outside the selected folder snapshot")
             if chat.get("type", {}).get("@type") == "chatTypeSecret":
                 continue
             if request.unread_only and not (chat.get("unread_count") or chat.get("is_marked_as_unread") or chat.get("unread_mention_count")):
+                continue
+            if folder_username is not None and not _folder_username_matches(
+                session, chat, folder_username, timeout=max(1, min(5, deadline - time.monotonic())),
+            ):
                 continue
             items.append(ChatRecord(chat_id=chat["id"], title=text(str(chat.get("title", "")), 256),
                 chat_type=chat.get("type", {}).get("@type", "unknown"), unread_count=chat.get("unread_count", 0),
                 unread_mention_count=chat.get("unread_mention_count", 0), is_marked_as_unread=bool(chat.get("is_marked_as_unread")),
                 last_read_inbox_message_id=chat.get("last_read_inbox_message_id", 0), last_message_id=(chat.get("last_message") or {}).get("id")))
+        scope = "known_chats" if request.query and request.folder_id is None else request.chat_list
         return ChatPage(items=items, next_cursor=f"{token}:{offset}" if offset < len(ids) else None,
-                        scope="known_chats" if request.query else request.chat_list, coverage_limited=limited).model_dump(mode="json")
+                        scope=scope, folder_id=request.folder_id, coverage_limited=limited).model_dump(mode="json")
 
     def messages(self, session, request: HistoryRequest | SearchRequest | ThreadRequest | ScheduledRequest) -> dict:
         chat = cloud_chat(session, request.chat_id)

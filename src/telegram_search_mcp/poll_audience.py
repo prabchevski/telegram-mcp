@@ -4,10 +4,10 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from .models import OutputModel, TrustBoundary, UntrustedText
-from .navigation import ChatId, Id, Request, cloud_chat, text
+from .navigation import ChatId, Id, Request, cloud_chat, cursor_at, cursor_position, fingerprint, text
 from .tdjson import TdlibError
 
 VOTER_PAGE_LIMIT = 50
@@ -31,6 +31,19 @@ class PollRequest(Request):
     chat_id: ChatId
     message_id: Id
     view: PollView = "summary"
+    option_index: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def option_for_voters(self):
+        if self.option_index is not None and self.view != "voters":
+            raise ValueError("An option can only be selected in the voters view")
+        return self
+
+
+class ListChatMembersRequest(Request):
+    chat_id: ChatId
+    cursor: str | None = Field(default=None, max_length=512)
+    limit: int = Field(default=200, ge=1, le=200)
 
 
 class PollOption(OutputModel):
@@ -58,6 +71,20 @@ class PollCandidate(OutputModel):
     display_name: UntrustedText | None
     public_usernames: list[str] = Field(description="Active public @usernames from TDLib getUser.")
     profile_available: bool
+
+
+class ListChatMembersResult(OutputModel):
+    trust_boundary: TrustBoundary = Field(default_factory=TrustBoundary)
+    chat_id: int
+    members: list[PollCandidate] = Field(max_length=200)
+    reported_member_count: int | None
+    user_members_read: int
+    members_complete: bool
+    complete: bool
+    incomplete_reasons: list[Reason]
+    profiles_unavailable_count: int
+    public_usernames_for_copy: str
+    next_cursor: str | None
 
 
 class PollVoter(OutputModel):
@@ -91,6 +118,8 @@ class PollResult(OutputModel):
     ))
     with_public_username_count: int | None = None
     profiles_unavailable_count: int | None = None
+    option_index: int | None = None
+    public_usernames_for_copy: str | None = None
 
 
 def _read_poll(session, target: dict) -> dict:
@@ -227,6 +256,50 @@ def _profiles(session, user_ids: list[int]) -> list[PollCandidate]:
     return candidates
 
 
+def _copy_usernames(profiles: list[PollCandidate] | list[PollVoter]) -> str:
+    handles: dict[str, str] = {}
+    for row in profiles:
+        if row.public_usernames:
+            primary = row.public_usernames[0]
+            handles.setdefault(primary.casefold(), primary)
+    return " ".join(handles.values())
+
+
+def _group_type(session, chat_id: int) -> dict:
+    kind = cloud_chat(session, chat_id)["type"]
+    if kind["@type"] not in {"chatTypeBasicGroup", "chatTypeSupergroup"} or kind.get("is_channel"):
+        raise ValueError("Member lists are available only for accessible Telegram groups")
+    return kind
+
+
+def list_chat_members(session, request: ListChatMembersRequest) -> dict:
+    kind = _group_type(session, request.chat_id)
+    members, reported, reasons = _read_members(session, kind)
+    user_ids = sorted(identity for sender_type, identity in members if sender_type == "messageSenderUser")
+    # Bind pagination to the observed roster, so membership changes cannot silently
+    # shift page boundaries and skip a member. Only materialize profiles on this page.
+    digest = fingerprint({"operation": "list_chat_members", "chat_id": request.chat_id,
+                          "members": sorted(members), "reported": reported, "reasons": reasons},
+                         session.user_id)
+    start = cursor_position(request.cursor, digest)
+    if request.cursor is not None and start >= len(user_ids):
+        from .tdlib_backend import CursorError
+        raise CursorError("Member cursor is no longer valid; start a new listing")
+    end = start + request.limit
+    profiles = _profiles(session, user_ids[start:end])
+    profiles_unavailable = sum(not profile.profile_available for profile in profiles)
+    members_complete = not reasons
+    if profiles_unavailable:
+        reasons.append("profiles_unavailable")
+    return ListChatMembersResult(
+        chat_id=request.chat_id, members=profiles, reported_member_count=reported,
+        user_members_read=len(user_ids), members_complete=members_complete, complete=not reasons,
+        incomplete_reasons=reasons, profiles_unavailable_count=profiles_unavailable,
+        public_usernames_for_copy=_copy_usernames(profiles),
+        next_cursor=cursor_at(end, digest) if end < len(user_ids) else None,
+    ).model_dump(mode="json")
+
+
 def _read_votes(session, target: dict, poll: dict, options: list[PollOption]) -> tuple[dict[Sender, list[int]], Reason | None]:
     by_sender: dict[Sender, list[int]] = {}
     if poll["is_anonymous"]:
@@ -265,13 +338,14 @@ def _voter_profiles(session, by_sender: dict[Sender, list[int]]) -> list[PollVot
 
 def get_poll(session, request: PollRequest) -> dict:
     target = {"chat_id": request.chat_id, "message_id": request.message_id}
-    chat_type = cloud_chat(session, request.chat_id)["type"]
-    if request.view == "nonvoters" and (
-        chat_type["@type"] not in {"chatTypeBasicGroup", "chatTypeSupergroup"} or chat_type.get("is_channel")
-    ):
-        raise ValueError("Poll nonvoters are available only for accessible Telegram groups")
+    if request.view == "nonvoters":
+        chat_type = _group_type(session, request.chat_id)
+    else:
+        cloud_chat(session, request.chat_id)
 
     poll = _read_poll(session, target)
+    if request.option_index is not None and request.option_index >= len(poll["options"]):
+        raise ValueError("The selected poll option does not exist")
     can_see_results = poll["can_see_results"]
     options = [
         PollOption(option_index=index, option_id=option["id"], text=text(option["text"]["text"]),
@@ -285,7 +359,8 @@ def get_poll(session, request: PollRequest) -> dict:
         is_closed=poll["is_closed"], total_voter_count=poll["total_voter_count"] if can_see_results else None,
         options=options,
     )
-    result = PollResult(**target, view=request.view, poll=details, complete=True, incomplete_reasons=[])
+    result = PollResult(**target, view=request.view, option_index=request.option_index,
+                        poll=details, complete=True, incomplete_reasons=[])
     if request.view == "summary":
         return result.model_dump(mode="json")
 
@@ -321,6 +396,8 @@ def get_poll(session, request: PollRequest) -> dict:
     result.voters_complete &= poll_stable
 
     if request.view == "voters":
+        if request.option_index is not None:
+            by_sender = {sender: indices for sender, indices in by_sender.items() if request.option_index in indices}
         if len(by_sender) > MAX_VOTERS_RETURNED:
             reasons.append("voter_result_limit")
         result.voters = _voter_profiles(session, by_sender) if poll_stable else []
@@ -330,6 +407,7 @@ def get_poll(session, request: PollRequest) -> dict:
         result.candidates = _profiles(session, nonvoter_ids) if result.voters_complete else []
         profiles = result.candidates
 
+    result.public_usernames_for_copy = _copy_usernames(profiles)
     result.with_public_username_count = sum(bool(row.public_usernames) for row in profiles)
     result.profiles_unavailable_count = sum(row.profile_available is False for row in profiles)
     if result.profiles_unavailable_count:

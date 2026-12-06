@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.18.0 — Telegram navigation, scheduled changes and observed updates
+
+- Resolve Telegram message links to native IDs and get native links for
+  messages, albums, and threads.
+- Browse chat folders and forum topics. Read group members and copy active
+  public usernames. Filter poll voters by option using the existing poll tool.
+- Preview, apply, and reconcile a change to an exact scheduled message.
+- Read new messages and observed edits in selected scopes using a private
+  journal and durable cursor. Report coverage gaps and retain bounded history.
+- Refresh managed tool allowlists while preserving owner policy and custom
+  registrations. Discovery exposes 29 tools by default and 45 with all opt-ins.
+
 ## 0.17.0 — Poll views
 
 - Replace `telegram_get_poll_nonvoters` with `telegram_get_poll`, which reads a

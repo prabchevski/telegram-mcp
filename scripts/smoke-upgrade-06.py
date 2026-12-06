@@ -63,7 +63,7 @@ for client, value in receipt['clients'].items():
     assert {'telegram_list_voice_messages', 'telegram_transcribe_voice'} <= set(tools)
     assert 'telegram_search_public_posts' in tools
     assert 'telegram_get_public_search_quota' in tools
-    assert len(tools) == (32 if sys.argv[2] == 'on' else 22)
+    assert len(tools) == (41 if sys.argv[2] == 'on' else 29)
     assert 'telegram_get_group_upgrade_status' in tools
     assert {'telegram_react_to_message', 'telegram_get_reaction_status', 'telegram_get_poll'} <= set(tools)
     assert 'telegram_upgrade_group' not in tools
