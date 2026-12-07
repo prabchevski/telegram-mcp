@@ -45,7 +45,7 @@ transport.execute({'@type': 'setLogStream', 'log_stream': {
 transport.execute({'@type': 'setLogVerbosityLevel', 'new_verbosity_level': 3})
 try:
     for number, request in enumerate(data['requests']):
-        assert request['@type'] == 'sendMessage'
+        assert request['@type'] in {'sendMessage', 'addPollOption', 'deletePollOption', 'stopPoll'}
         # An uninitialized native client has no account or connection. These
         # requests exercise JSON deserialization only; dispatch cannot proceed.
         request['@extra'] = number
@@ -135,3 +135,39 @@ def test_pinned_parser_keeps_outbox_document_file_and_caption(tmp_path, reply_id
         assert 'message_id = 1048576' in parsed[1]
     else:
         assert 'reply_to = null' in parsed[1]
+
+
+def test_pinned_parser_accepts_native_poll_write_payloads_without_authorization(tmp_path):
+    from telegram_search_mcp.poll_writes import PollDraft, poll_content
+
+    if platform.system() == "Darwin" and platform.machine() == "x86_64":
+        pytest.skip("Intel runtime is compiled by the installer")
+    libraries = bundled_candidates()
+    assert libraries
+    content = poll_content(PollDraft(question="Synthetic question", options=["First", "Second"],
+        is_anonymous=False, allows_multiple_answers=True, allow_adding_options=True))
+    target = {"chat_id": -1234, "message_id": 1048576}
+    requests = [
+        {"@type": "sendMessage", "chat_id": target["chat_id"], "input_message_content": content},
+        {"@type": "addPollOption", **target, "option": content["options"][0]},
+        {"@type": "deletePollOption", **target, "option_id": "Yg"},
+        {"@type": "stopPoll", **target, "reply_markup": None},
+    ]
+    log = tmp_path.resolve() / "synthetic-poll-native.log"
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", _DRIVER, str(Path(__file__).resolve().parents[1] / "src")],
+        input=json.dumps({"library": str(libraries[0]), "log": str(log), "requests": requests}),
+        text=True, capture_output=True, timeout=25, check=True,
+    )
+    assert json.loads(result.stdout) == {"version": VERSION, "commit": COMMIT, "requests_parsed": 4}
+    raw = log.read_text(encoding="utf-8")
+    parsed = {kind: body for kind, body in re.findall(
+        r"Receive request \d+: (sendMessage|addPollOption|deletePollOption|stopPoll) \{(.*?)\n\}", raw, re.S)}
+    assert "inputMessagePoll" in parsed["sendMessage"]
+    assert "Synthetic question" in parsed["sendMessage"]
+    assert "allows_multiple_answers = true" in parsed["sendMessage"]
+    assert "allow_adding_options = true" in parsed["sendMessage"]
+    assert "inputPollOption" in parsed["addPollOption"] and "First" in parsed["addPollOption"]
+    assert 'option_id = "Yg"' in parsed["deletePollOption"]
+    for kind in ("addPollOption", "deletePollOption", "stopPoll"):
+        assert "chat_id = -1234" in parsed[kind] and "message_id = 1048576" in parsed[kind]

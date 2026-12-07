@@ -443,31 +443,35 @@ class TDLibBackend(WorkflowMethods):
     async def get_send_status(self, *, draft_id: str) -> dict:
         return await asyncio.to_thread(self._outgoing_sync, "status", draft_id=draft_id)
 
-    def _outgoing_sync(self, operation: str, **params) -> dict:
-        from .outgoing import Outbox
+    def _draft_outbox(self, session, draft_id: str, *, kind: str | None = None):
+        from .outgoing import Outbox, valid_id
         from .paths import profile_root
+
+        valid_id(draft_id)
+        base = profile_root(self.profile)
+        directories = {"outbox": "_outbox", "relay-outbox": "_relay_outbox", "poll-outbox": "_poll_outbox"}
+        matches = [name for name in directories if (base / name / draft_id).exists()]
+        if len(matches) > 1 or (kind is not None and matches and kind != matches[0]):
+            raise ValueError("draft_id already belongs to different content")
+        directory = kind or (matches[0] if matches else "outbox")
+        attribute = directories[directory]
+        outbox = getattr(self, attribute, None)
+        if outbox is None:
+            outbox = Outbox(base / directory, session.user_id)
+            setattr(self, attribute, outbox)
+        if outbox.user_id != session.user_id:
+            raise ValueError("Outgoing account changed; restart the service")
+        outbox.attach(session.client)
+        return outbox
+
+    def _outgoing_sync(self, operation: str, **params) -> dict:
         from .sending_settings import sending_enabled
         if operation != "status" and not sending_enabled():
             raise ValueError("Sending is disabled. Enable it locally with `tgsearch sending on` first")
         with self._operation_lock:
             policy = Policy.load(self.profile)
             session = self._ready(policy)
-            base = profile_root(self.profile)
-            regular_exists = (base / "outbox" / params["draft_id"]).exists()
-            relay_exists = (base / "relay-outbox" / params["draft_id"]).exists()
-            if relay_exists and (regular_exists or operation == "prepare"):
-                raise ValueError("draft_id already belongs to different content")
-            # Older runtimes must not mistake a relay preview for a text message.
-            # Keep new media drafts outside the legacy text/file ledger.
-            attribute = "_relay_outbox" if relay_exists else "_outbox"
-            directory = base / ("relay-outbox" if relay_exists else "outbox")
-            outbox = getattr(self, attribute)
-            if outbox is None:
-                outbox = Outbox(directory, session.user_id)
-                setattr(self, attribute, outbox)
-            if outbox.user_id != session.user_id:
-                raise ValueError("Outgoing account changed; restart the service")
-            outbox.attach(session.client)
+            outbox = self._draft_outbox(session, params["draft_id"], kind="outbox" if operation == "prepare" else None)
             return getattr(outbox, operation)(session, **params)
 
     async def _workflow(self, operation: str, params: dict) -> dict:

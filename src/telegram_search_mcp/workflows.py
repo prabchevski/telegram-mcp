@@ -9,7 +9,8 @@ WORKFLOW_OPERATIONS = frozenset({"list_chats", "get_chat_history", "search_chat_
     "react_to_message", "get_reaction_status", "get_poll", "list_chat_members",
     "resolve_message_link", "get_message_link", "list_chat_folders", "list_forum_topics",
     "get_chat_changes", "prepare_scheduled_message_change", "apply_scheduled_message_change",
-    "get_scheduled_message_change_status"})
+    "get_scheduled_message_change_status", "prepare_poll", "prepare_poll_edit",
+    "apply_poll_edit", "get_poll_edit_status"})
 
 
 def contracts():
@@ -27,9 +28,12 @@ def contracts():
     from .chat_changes import ChatChangesRequest, ChatChangesResult
     from .chat_navigation import NAVIGATION_REQUESTS, NAVIGATION_RESULTS
     from .scheduled_edits import PrepareScheduledEditRequest, ScheduledEditRequest, ScheduledEditResult
+    from .poll_writes import PreparePollRequest, PreparedPollResult, PreparePollEditRequest, PollEditRequest, PollEditResult
     return ({**REQUESTS, **NAVIGATION_REQUESTS,
              "get_poll": PollRequest, "list_chat_members": ListChatMembersRequest,
              "get_chat_changes": ChatChangesRequest,
+             "prepare_poll": PreparePollRequest, "prepare_poll_edit": PreparePollEditRequest,
+             "apply_poll_edit": PollEditRequest, "get_poll_edit_status": PollEditRequest,
              "prepare_scheduled_message_change": PrepareScheduledEditRequest,
              "apply_scheduled_message_change": ScheduledEditRequest,
              "get_scheduled_message_change_status": ScheduledEditRequest,
@@ -45,6 +49,8 @@ def contracts():
             {**RESULTS, **NAVIGATION_RESULTS,
              "get_poll": PollResult, "list_chat_members": ListChatMembersResult,
              "get_chat_changes": ChatChangesResult,
+             "prepare_poll": PreparedPollResult, "prepare_poll_edit": PollEditResult,
+             "apply_poll_edit": PollEditResult, "get_poll_edit_status": PollEditResult,
              "prepare_scheduled_message_change": ScheduledEditResult,
              "apply_scheduled_message_change": ScheduledEditResult,
              "get_scheduled_message_change_status": ScheduledEditResult,
@@ -61,7 +67,8 @@ def contracts():
 
 WRITE_OPERATIONS = frozenset({"set_chat_draft", "prepare_message_edit", "edit_message",
     "get_inline_bot_results", "prepare_forward", "prepare_inline_message",
-    "prepare_scheduled_message_change", "apply_scheduled_message_change"})
+    "prepare_scheduled_message_change", "apply_scheduled_message_change",
+    "prepare_poll", "prepare_poll_edit", "apply_poll_edit"})
 PIN_OPERATIONS = frozenset({"pin_message", "unpin_message"})
 GROUP_UPGRADE_OPERATIONS = frozenset({"prepare_group_upgrade", "upgrade_group"})
 
@@ -114,6 +121,18 @@ class WorkflowMethods:
 
     async def get_edit_status(self, **params) -> dict:
         return await self._workflow("get_edit_status", params)
+
+    async def prepare_poll(self, **params) -> dict:
+        return await self._workflow("prepare_poll", params)
+
+    async def prepare_poll_edit(self, **params) -> dict:
+        return await self._workflow("prepare_poll_edit", params)
+
+    async def apply_poll_edit(self, **params) -> dict:
+        return await self._workflow("apply_poll_edit", params)
+
+    async def get_poll_edit_status(self, **params) -> dict:
+        return await self._workflow("get_poll_edit_status", params)
 
     async def get_poll(self, **params) -> dict:
         return await self._workflow("get_poll", params)
@@ -198,22 +217,30 @@ def execute(backend, session, operation, params):
         return getattr(backend._group_upgrades, method)(session, **request.model_dump())
     if operation in {"get_inline_bot_results", "prepare_forward", "prepare_inline_message"}:
         from . import relaying
-        from .outgoing import Outbox
         from .paths import profile_root
         directory = profile_root(backend.profile) / "inline-results"
         if operation == "get_inline_bot_results":
             return relaying.get_inline_results(session, directory=directory, **request.model_dump())
-        base = profile_root(backend.profile)
-        if (base / "outbox" / request.draft_id).exists():
-            raise ValueError("draft_id already belongs to different content")
-        if backend._relay_outbox is None:
-            backend._relay_outbox = Outbox(base / "relay-outbox", session.user_id)
-        if backend._relay_outbox.user_id != session.user_id:
-            raise ValueError("Outgoing account changed; restart the service")
-        backend._relay_outbox.attach(session.client)
+        outbox = backend._draft_outbox(session, request.draft_id, kind="relay-outbox")
         if operation == "prepare_forward":
-            return relaying.prepare_forward(backend._relay_outbox, session, **request.model_dump())
-        return relaying.prepare_inline(backend._relay_outbox, session, directory=directory, **request.model_dump())
+            return relaying.prepare_forward(outbox, session, **request.model_dump())
+        return relaying.prepare_inline(outbox, session, directory=directory, **request.model_dump())
+    if operation == "prepare_poll":
+        from .poll_writes import prepare_poll
+        outbox = backend._draft_outbox(session, request.draft_id, kind="poll-outbox")
+        return prepare_poll(outbox, session, request)
+    if operation in {"prepare_poll_edit", "apply_poll_edit", "get_poll_edit_status"}:
+        from .paths import profile_root
+        from .poll_writes import PollEdits
+        from .sending_settings import sending_enabled
+        if not hasattr(backend, "_poll_edits"):
+            backend._poll_edits = PollEdits(profile_root(backend.profile) / "poll-edits",
+                                           session.user_id, can_dispatch=sending_enabled)
+        if operation == "prepare_poll_edit":
+            return backend._poll_edits.prepare(session, request)
+        if operation == "apply_poll_edit":
+            return backend._poll_edits.apply(session, request.operation_id)
+        return backend._poll_edits.status(session, request.operation_id)
     if operation == "get_me":
         from .account_info import get_me
         return get_me(session)

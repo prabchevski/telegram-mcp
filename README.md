@@ -1,6 +1,6 @@
 <div align="center">
 
-# Telegram MCP · 0.18.0
+# Telegram MCP · 0.19.0
 
 **Telegram, connected to your AI workflow.**
 
@@ -71,7 +71,7 @@ Read the [architecture and access boundaries](ARCHITECTURE.md) and the [verifica
 - “Show my unread chats” or “What did we discuss yesterday in this group?”
 - “Save the spreadsheet I received” or “Transcribe this voice message.”
 
-The agent searches your accessible account history and subscriptions first. Before a separate public-post search, it checks the actual remaining free quota, explains any attempt it would consume, and **waits for your permission**. Stars payments are disabled. The tool set exposes 29 tools, including group poll audiences, exact-message ✅ reactions, linked-account identity, pin observations and group-upgrade status. Sending adds twelve tools; separate pinning and group-upgrade opt-ins each add two. All three opt-ins are off by default. See [public search](#free-public-channel-post-search) and [sending](#optional-text-and-file-sending).
+The agent searches your accessible account history and subscriptions first. Before a separate public-post search, it checks the actual remaining free quota, explains any attempt it would consume, and **waits for your permission**. Stars payments are disabled. The tool set exposes 29 tools, including group poll audiences, exact-message ✅ reactions, linked-account identity, pin observations and group-upgrade status. Sending adds sixteen tools; separate pinning and group-upgrade opt-ins each add two. All three opt-ins are off by default. See [public search](#free-public-channel-post-search) and [sending](#optional-text-and-file-sending).
 
 Automated checks cover the core on macOS, Linux, and Windows Server 2025, as well as installers and MCP connections. Separate installation checks passed on x64 Windows 10 Enterprise Evaluation 22H2 (build 19045.2006) and Windows 11 Enterprise Evaluation 25H2 (build 26200.6584) virtual machines, using a standard user account. These checks verified installation, reinstallation, and MCP discovery; real Telegram login and the selected client's interface remain unverified. Intel macOS builds the pinned TDLib version; automated Mac installation checks run on Apple Silicon. See [VERIFICATION.md](VERIFICATION.md) for the exact coverage and limitations.
 
@@ -287,7 +287,7 @@ accepted it, the result can remain pending and needs manual checking in Telegram
 Protected, self-destructing, and secret-chat messages are excluded. Text is bounded
 to 32,000 characters, with an explicit truncation flag, and is untrusted content.
 
-The tool set contains 29 tools. Sending makes 41, pinning makes 31, and sending plus pinning make 43. Group upgrades add two more tools, for 45 with all three opt-ins enabled.
+The tool set contains 29 tools. Sending makes 45, pinning makes 31, and sending plus pinning make 47. Group upgrades add two more tools, for 49 with all three opt-ins enabled.
 Unchanged standard 0.7/0.8/0.9.0 registrations migrate to the new tools while preserving sending preferences.
 Existing managed 0.6.1 installations with daily updates enabled transition automatically:
 the old updater installs the new package, then the next scheduled run (or an earlier
@@ -587,6 +587,33 @@ votes can change during the read.
 
 Existing callers of `telegram_get_poll_nonvoters` should pass
 `view="nonvoters"` to `telegram_get_poll` with the same native IDs.
+
+### Creating and editing polls
+
+With sending enabled, call `telegram_prepare_poll` with a stable `draft_id`,
+the exact native `chat_id`, a question and options. Defaults are anonymous
+voting and one choice per voter. Set `is_anonymous=false` for visible voters
+and `allows_multiple_answers=true` to allow multiple choices. Open answers
+are optional and require a non-anonymous poll outside broadcast channels.
+Review the preview, then use `telegram_send_message` and
+`telegram_get_send_status` with the same `draft_id`. The preview lives in
+the local outbox and preserves Telegram's existing chat draft.
+
+Use `telegram_prepare_poll_edit` on an exact sent poll and
+`telegram_apply_poll_edit` with the same `operation_id` after reviewing the
+preview. The native actions are `add_option`, `remove_option` and `close`,
+subject to Telegram permissions. An open-answer poll may accept a new option
+after votes are cast. Removal requires the exact `option_id` from
+`telegram_get_poll`, a dynamically added option and a visible zero vote count.
+The check runs again at apply time. A concurrent vote can still arrive between
+the check and deletion because TDLib has no conditional removal.
+
+Telegram cannot rewrite the question or an existing option's text, or change
+voting settings in place, even before anyone votes. Those requests are
+rejected with a reason. The edit tools do not replace the message.
+`telegram_get_poll_edit_status` reads the recorded outcome. If an outcome is
+unknown, inspect the exact poll and keep the original ID. An unknown operation
+is never dispatched twice.
 
 ### Native Telegram drafts
 

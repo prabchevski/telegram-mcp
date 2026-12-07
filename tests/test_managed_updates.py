@@ -401,7 +401,7 @@ def test_06_activation_migrates_both_clients_once_preserving_login_and_sending(m
     for client, path in {"codex": codex, "gemini": gemini}.items():
         actual = registration._load(client, path, path.read_bytes())[registration.NAMES[client]][registration.ALIASES[client]]
         assert actual == wanted[client]
-        assert len(actual["enabled_tools" if client == "codex" else "includeTools"]) == (41 if sending else 29)
+        assert len(actual["enabled_tools" if client == "codex" else "includeTools"]) == (45 if sending else 29)
         assert list(path.parent.glob(path.name + ".telegram-search-backup-*"))
 
 

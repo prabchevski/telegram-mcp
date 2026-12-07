@@ -53,6 +53,32 @@ _SAFE_DETAILS = {
         "The linked Telegram message is unavailable to this account or opens a topic.",
     ("ValueError", "The exact message ID must be a server entry in the scheduled queue"):
         "Select the exact message ID from the current scheduled queue.",
+    ("ValueError", "Telegram cannot rewrite the question, existing option text, or voting settings of a sent poll, even before anyone votes"):
+        "Telegram cannot rewrite the question, existing option text, or voting settings of a sent poll, even before anyone votes.",
+    ("ValueError", "Telegram cannot change options of a closed poll"):
+        "Telegram cannot change options of a closed poll.",
+    ("ValueError", "Telegram only allows adding options to an eligible open-answer poll"):
+        "Telegram only allows adding options to an eligible open-answer poll.",
+    ("ValueError", "Telegram only allows removing a dynamically added option with permission"):
+        "Telegram only allows removing a dynamically added option with permission.",
+    ("ValueError", "Removal requires a visible zero vote count for this option"):
+        "Removal requires a visible zero vote count for this option.",
+    ("ValueError", "Telegram does not allow this account to close this poll"):
+        "Telegram does not allow this account to close this poll.",
+    ("ValueError", "This poll is already closed"):
+        "This poll is already closed.",
+    ("ValueError", "The poll already contains that answer option"):
+        "The poll already contains that answer option.",
+    ("ValueError", "The selected option ID is not in this poll"):
+        "The selected option ID is not in this poll.",
+    ("ValueError", "Telegram did not resolve the exact poll recipient"):
+        "Telegram did not resolve the exact poll recipient.",
+    ("ValueError", "Private polls require a bot chat or Saved Messages"):
+        "Private polls require a bot chat or Saved Messages.",
+    ("ValueError", "Telegram channels require anonymous polls"):
+        "Telegram channels require anonymous polls.",
+    ("ValueError", "Select the original sent poll by its exact chat and message IDs"):
+        "Select the original sent poll by its exact chat and message IDs.",
     ("ValueError", "Local chat changes subscription limit reached"):
         "The local chat changes scope limit has been reached.",
     ("CursorError", "Invalid or query-mismatched Telegram search cursor"): "Invalid or query-mismatched Telegram search cursor; restart the search.",

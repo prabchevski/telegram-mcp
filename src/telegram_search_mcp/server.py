@@ -422,7 +422,7 @@ def create_server(backend: TelegramBackend, *, enable_sending: bool = False,
 
             Call only after checking the preparation result against the user's explicit
             sending instruction, including recipient and selected content. Text/file and
-            forward drafts expire after 24h; inline results have a shorter local lifetime
+            poll and forward drafts expire after 24h; inline results have a shorter local lifetime
             and Telegram may expire them sooner. Inline send refuses an existing chat draft.
             Reusing draft_id cannot send a second copy. Only status=sent confirms Telegram
             accepted it; scheduled means queued by Telegram, not delivered. This does not mean the recipient read it. On pending, unknown,
@@ -445,6 +445,8 @@ def create_server(backend: TelegramBackend, *, enable_sending: bool = False,
     register(mcp, backend, enable_sending=enable_sending)
     from .editing_tools import register as register_edits
     register_edits(mcp, backend, enable_sending=enable_sending)
+    from .poll_write_tools import register as register_poll_writes
+    register_poll_writes(mcp, backend, enable_sending=enable_sending)
     from .relaying_tools import register as register_relays
     register_relays(mcp, backend, enable_sending=enable_sending)
     from .account_info import register as register_account_info

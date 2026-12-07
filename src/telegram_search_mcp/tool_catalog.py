@@ -60,6 +60,12 @@ RELAY_TOOLS = (
     "telegram_get_inline_bot_results",
     "telegram_prepare_inline_message",
 )
+POLL_WRITE_TOOLS = (
+    "telegram_prepare_poll",
+    "telegram_prepare_poll_edit",
+    "telegram_apply_poll_edit",
+    "telegram_get_poll_edit_status",
+)
 OUTGOING_TOOLS = (
     "telegram_prepare_message",
     *RELAY_TOOLS,
@@ -68,6 +74,7 @@ OUTGOING_TOOLS = (
     "telegram_set_chat_draft",
     *EDIT_TOOLS,
     *SCHEDULE_CHANGE_TOOLS,
+    *POLL_WRITE_TOOLS,
 )
 
 

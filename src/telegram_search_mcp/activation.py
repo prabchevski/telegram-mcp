@@ -16,7 +16,7 @@ from .installation import installation_lock, read_receipt
 from .launchers import current_version, installed_root
 from .registration import ALIASES, NAMES, _load, configure, expected_entry, policy_preserving_entry
 from .tool_catalog import EDIT_TOOLS as CURRENT_EDIT_TOOLS
-from .tool_catalog import NAVIGATION_AND_CHANGE_TOOLS, REACTION_TOOLS, SCHEDULE_CHANGE_TOOLS
+from .tool_catalog import NAVIGATION_AND_CHANGE_TOOLS, POLL_WRITE_TOOLS, REACTION_TOOLS, SCHEDULE_CHANGE_TOOLS
 from .tool_catalog import RELAY_TOOLS as CURRENT_RELAY_TOOLS
 
 NOTICE = "update-notice.json"
@@ -27,7 +27,7 @@ EDIT_TOOLS = set(CURRENT_EDIT_TOOLS)
 RELAY_TOOLS = set(CURRENT_RELAY_TOOLS)
 POLL_TOOL = "telegram_get_poll"
 LEGACY_POLL_TOOL = "telegram_get_poll_nonvoters"
-NAVIGATION_AND_LATER_TOOLS = {*NAVIGATION_AND_CHANGE_TOOLS, *SCHEDULE_CHANGE_TOOLS}
+NAVIGATION_AND_LATER_TOOLS = {*NAVIGATION_AND_CHANGE_TOOLS, *SCHEDULE_CHANGE_TOOLS, *POLL_WRITE_TOOLS}
 REACTION_AND_LATER_TOOLS = {*REACTION_TOOLS, POLL_TOOL, *NAVIGATION_AND_LATER_TOOLS}
 GROUP_UPGRADE_RELEASE_TOOLS = {"telegram_prepare_group_upgrade", "telegram_upgrade_group",
                                "telegram_get_group_upgrade_status"}
@@ -157,6 +157,14 @@ def before_navigation_and_changes_entry(client: str, wanted: dict) -> dict:
     return result
 
 
+def before_poll_writes_entry(client: str, wanted: dict) -> dict:
+    """Exact 0.18 registration before native poll writes."""
+    result = dict(wanted)
+    key = "enabled_tools" if client == "codex" else "includeTools"
+    result[key] = [tool for tool in wanted[key] if tool not in POLL_WRITE_TOOLS]
+    return result
+
+
 def managed_refresh_entry(client: str, existing: object, wanted: dict) -> dict | None:
     """Recognize complete historical tool lists without resetting owner policy."""
     return policy_preserving_entry(client, existing, wanted, compatible_entries=(
@@ -166,6 +174,7 @@ def managed_refresh_entry(client: str, existing: object, wanted: dict) -> dict |
         before_relaying_entry(client, wanted), before_group_upgrades_entry(client, wanted),
         before_reactions_entry(client, wanted), before_poll_audience_entry(client, wanted),
         before_poll_views_entry(client, wanted), before_navigation_and_changes_entry(client, wanted),
+        before_poll_writes_entry(client, wanted),
     ))
 
 

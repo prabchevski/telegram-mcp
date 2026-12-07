@@ -88,8 +88,8 @@ def test_installer_reports_exact_named_desktop_gate_coverage():
 def test_current_guest_evidence_includes_independent_feature_discovery_and_reinstall():
     checks = complete()
     desktop.validate_install_checks(checks)
-    assert {"separate_pinning_mcp_discovery_43_tools", "sending_disabled_pinning_and_group_upgrades_preserved_33_tools",
-            "separate_group_upgrades_mcp_discovery_45_tools", "group_upgrades_disabled_pinning_preserved_31_tools",
+    assert {"separate_pinning_mcp_discovery_47_tools", "sending_disabled_pinning_and_group_upgrades_preserved_33_tools",
+            "separate_group_upgrades_mcp_discovery_49_tools", "group_upgrades_disabled_pinning_preserved_31_tools",
             "pinning_disabled_mcp_discovery_29_tools"} <= {check["name"] for check in checks}
 
 
@@ -99,9 +99,9 @@ def test_missing_or_forged_check_coverage_cannot_pass(change):
     if change == "old_17":
         checks = checks[:17]
     elif change == "missing_pin":
-        checks = [check for check in checks if check["name"] != "separate_pinning_mcp_discovery_43_tools"]
+        checks = [check for check in checks if check["name"] != "separate_pinning_mcp_discovery_47_tools"]
     elif change == "missing_group":
-        checks = [check for check in checks if check["name"] != "separate_group_upgrades_mcp_discovery_45_tools"]
+        checks = [check for check in checks if check["name"] != "separate_group_upgrades_mcp_discovery_49_tools"]
     elif change == "duplicate":
         checks[-1] = checks[0].copy()
     elif change == "unknown":
