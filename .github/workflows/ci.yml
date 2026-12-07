@@ -157,6 +157,7 @@ jobs:
           tests/test_reactions.py
           tests/test_poll_audience.py
           tests/test_poll_views.py
+          tests/test_poll_writes.py
           tests/test_chat_navigation.py
           tests/test_chat_changes.py
           tests/test_scheduled_edits.py

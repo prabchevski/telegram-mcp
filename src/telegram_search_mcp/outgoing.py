@@ -156,7 +156,7 @@ class Outbox:
 
     def prepare(self, session: Any, *, draft_id: str, recipient: str, text: str, file_path: str | None,
                 reply_to_message_id: int | None = None, topic_id: int | None = None, schedule_at: str | None = None,
-                _spec: dict | None = None, _relay: dict | None = None) -> dict:
+                _spec: dict | None = None, _relay: dict | None = None, _poll: dict | None = None) -> dict:
         valid_id(draft_id)
         validate_content(text, file_path)
         from .navigation import timestamp
@@ -173,6 +173,13 @@ class Outbox:
                     (reply_to_message_id, topic_id, schedule_at)):
                 raise ValueError("Invalid internal relay draft")
             spec = _spec
+        poll = None
+        if _poll is not None:
+            from .poll_writes import PollDraft
+            poll = PollDraft.model_validate(_poll)
+            if _relay is not None or file_path is not None or text != poll.question:
+                raise ValueError("Invalid internal poll draft")
+            spec = {"chat_id": int(recipient), "poll": poll.model_dump()}
         with self.lock:
             if (self.directory / draft_id).exists():
                 previous = self._load(draft_id)
@@ -183,6 +190,9 @@ class Outbox:
         # lock across RPCs: an unrelated send update must not block their responses.
         _validate_schedule(scheduled_at)
         chat = resolve_recipient(session, recipient)
+        if poll is not None:
+            from .poll_writes import validate_poll_target
+            validate_poll_target(session, chat, spec["chat_id"], poll)
         from .chat_drafts import reply
         reply(session, chat["id"], reply_to_message_id, topic_id)
         if topic_id:
@@ -218,6 +228,8 @@ class Outbox:
                          "error_code": None, "error_message": None}
                 if _relay is not None:
                     value["relay"] = _relay
+                if poll is not None:
+                    value["poll"] = poll.model_dump()
                 if file_path is not None:
                     path = Path(file_path)
                     if path.resolve() != path or path.name == "state.json" or len(path.name.encode()) > 200:
@@ -304,6 +316,14 @@ class Outbox:
         if value.get("relay"):
             from .relaying import dispatch_payload
             relay_payload = dispatch_payload(session, value)
+        native_poll = None
+        if value.get("poll"):
+            from .poll_writes import PollDraft, poll_content, validate_poll_target
+            poll = PollDraft.model_validate(value["poll"])
+            if value["spec"] != {"chat_id": value["chat_id"], "poll": poll.model_dump()}:
+                raise ValueError("Poll draft differs from its reviewed recipient or content")
+            validate_poll_target(session, session.get_chat(value["chat_id"]), value["chat_id"], poll)
+            native_poll = poll_content(poll)
         with self.lock:
             value = self._load(draft_id)
             if value["status"] != "prepared":
@@ -323,6 +343,8 @@ class Outbox:
                 content = {"@type": "inputMessageDocument", "document": {
                     "@type": "inputDocument", "document": {"@type": "inputFileLocal", "path": str(path)},
                     "thumbnail": None, "disable_content_type_detection": True}, "caption": content["text"]}
+            if native_poll is not None:
+                content = native_poll
             value.update(status="unknown", detail="Dispatch may have started; do not resend with a new draft ID")
             self._save(value)
         try:
@@ -348,7 +370,9 @@ class Outbox:
         except (TimeoutError, RuntimeError):
             return self.public(value)
         with self.lock:
-            if message.get("@type") != "message" or message.get("chat_id") != value["chat_id"] or not message.get("is_outgoing"):
+            if (message.get("@type") != "message" or message.get("chat_id") != value["chat_id"]
+                    or not message.get("is_outgoing")
+                    or (native_poll is not None and (message.get("content") or {}).get("@type") != "messagePoll")):
                 return self.public(value)
             state = (message.get("sending_state") or {}).get("@type")
             if state is None or state == "messageSendingStateFailed":

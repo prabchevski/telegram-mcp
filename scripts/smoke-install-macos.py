@@ -65,17 +65,19 @@ async def main():
                 'telegram_get_edit_status', 'telegram_get_inline_bot_results', 'telegram_prepare_forward',
                 'telegram_prepare_inline_message', 'telegram_prepare_scheduled_message_change',
                 'telegram_apply_scheduled_message_change',
+                'telegram_prepare_poll', 'telegram_prepare_poll_edit',
+                'telegram_apply_poll_edit', 'telegram_get_poll_edit_status',
             })
         if pinning:
             expected.update({'telegram_pin_message', 'telegram_unpin_message'})
         if groups:
             expected.update({'telegram_prepare_group_upgrade', 'telegram_upgrade_group'})
         assert {tool.name for tool in result.tools} == expected
-        assert len(result.tools) == 29 + (12 if sending else 0) + (2 if pinning else 0) + (2 if groups else 0)
+        assert len(result.tools) == 29 + (16 if sending else 0) + (2 if pinning else 0) + (2 if groups else 0)
         for tool in result.tools:
             assert tool.annotations is not None
-            assert tool.annotations.read_only_hint is (tool.name not in {'telegram_react_to_message', 'telegram_prepare_message', 'telegram_send_message', 'telegram_transcribe_voice', 'telegram_download_file', 'telegram_get_chat_changes', 'telegram_prepare_scheduled_message_change', 'telegram_apply_scheduled_message_change', 'telegram_set_chat_draft', 'telegram_prepare_message_edit', 'telegram_edit_message', 'telegram_search_public_posts', 'telegram_pin_message', 'telegram_unpin_message', 'telegram_get_inline_bot_results', 'telegram_prepare_forward', 'telegram_prepare_inline_message', 'telegram_prepare_group_upgrade', 'telegram_upgrade_group'})
-            assert tool.annotations.destructive_hint is (tool.name in {'telegram_set_chat_draft', 'telegram_edit_message', 'telegram_unpin_message', 'telegram_upgrade_group', 'telegram_apply_scheduled_message_change', 'telegram_get_chat_changes'})
+            assert tool.annotations.read_only_hint is (tool.name not in {'telegram_prepare_poll', 'telegram_prepare_poll_edit', 'telegram_apply_poll_edit', 'telegram_react_to_message', 'telegram_prepare_message', 'telegram_send_message', 'telegram_transcribe_voice', 'telegram_download_file', 'telegram_get_chat_changes', 'telegram_prepare_scheduled_message_change', 'telegram_apply_scheduled_message_change', 'telegram_set_chat_draft', 'telegram_prepare_message_edit', 'telegram_edit_message', 'telegram_search_public_posts', 'telegram_pin_message', 'telegram_unpin_message', 'telegram_get_inline_bot_results', 'telegram_prepare_forward', 'telegram_prepare_inline_message', 'telegram_prepare_group_upgrade', 'telegram_upgrade_group'})
+            assert tool.annotations.destructive_hint is (tool.name in {'telegram_apply_poll_edit', 'telegram_set_chat_draft', 'telegram_edit_message', 'telegram_unpin_message', 'telegram_upgrade_group', 'telegram_apply_scheduled_message_change', 'telegram_get_chat_changes'})
             if tool.name == 'telegram_search_public_posts':
                 assert tool.annotations.idempotent_hint is False
                 properties = tool.input_schema['properties']

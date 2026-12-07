@@ -166,14 +166,17 @@ async def main():
                 'telegram_get_send_status', 'telegram_set_chat_draft', 'telegram_prepare_message_edit', 'telegram_edit_message', 'telegram_get_edit_status',
                 'telegram_get_inline_bot_results', 'telegram_prepare_forward', 'telegram_prepare_inline_message',
                 'telegram_prepare_scheduled_message_change', 'telegram_apply_scheduled_message_change',
+                'telegram_prepare_poll', 'telegram_prepare_poll_edit',
+                'telegram_apply_poll_edit', 'telegram_get_poll_edit_status',
             })
         if pinning:
             expected.update({'telegram_pin_message', 'telegram_unpin_message'})
         if groups:
             expected.update({'telegram_prepare_group_upgrade', 'telegram_upgrade_group'})
         assert {tool.name for tool in result.tools} == expected
-        assert len(result.tools) == 29 + (12 if sending else 0) + (2 if pinning else 0) + (2 if groups else 0)
+        assert len(result.tools) == 29 + (16 if sending else 0) + (2 if pinning else 0) + (2 if groups else 0)
         writes = {
+            'telegram_prepare_poll', 'telegram_prepare_poll_edit', 'telegram_apply_poll_edit',
             'telegram_react_to_message',
             'telegram_prepare_message', 'telegram_send_message',
             'telegram_transcribe_voice', 'telegram_download_file', 'telegram_get_chat_changes',
@@ -187,7 +190,7 @@ async def main():
         for tool in result.tools:
             assert tool.annotations is not None
             assert tool.annotations.read_only_hint is (tool.name not in writes)
-            assert tool.annotations.destructive_hint is (tool.name in {'telegram_set_chat_draft', 'telegram_edit_message', 'telegram_unpin_message', 'telegram_upgrade_group', 'telegram_apply_scheduled_message_change', 'telegram_get_chat_changes'})
+            assert tool.annotations.destructive_hint is (tool.name in {'telegram_apply_poll_edit', 'telegram_set_chat_draft', 'telegram_edit_message', 'telegram_unpin_message', 'telegram_upgrade_group', 'telegram_apply_scheduled_message_change', 'telegram_get_chat_changes'})
             if tool.name == 'telegram_search_public_posts':
                 assert tool.annotations.idempotent_hint is False
                 properties = tool.input_schema['properties']
@@ -331,14 +334,14 @@ def exercise_archive(archive_path: Path, manifest: dict, powershell: Path, check
         subprocess.run([str(first_python), "-I", "-m", "telegram_search_mcp.cli", "sending", "on"], check=True, timeout=30)
         configuration = plugin_configuration(marketplace, install, original)
         subprocess.run([str(first_python), "-I", "-c", MCP_DISCOVERY_CHECK, str(configuration), "sending"], check=True, timeout=60)
-        passed("sending_mcp_discovery_41_tools")
+        passed("sending_mcp_discovery_45_tools")
         subprocess.run([str(first_python), "-I", "-m", "telegram_search_mcp.cli", "pinning", "on"], check=True, timeout=30)
         subprocess.run([str(first_python), "-I", "-c", MCP_DISCOVERY_CHECK, str(configuration), "both"], check=True, timeout=60)
-        passed("separate_pinning_mcp_discovery_43_tools")
+        passed("separate_pinning_mcp_discovery_47_tools")
         subprocess.run([str(first_python), "-I", "-m", "telegram_search_mcp.cli", "group-upgrades", "on"], check=True, timeout=30)
         configuration = plugin_configuration(marketplace, install, original)
         subprocess.run([str(first_python), "-I", "-c", MCP_DISCOVERY_CHECK, str(configuration), "all"], check=True, timeout=60)
-        passed("separate_group_upgrades_mcp_discovery_45_tools")
+        passed("separate_group_upgrades_mcp_discovery_49_tools")
         update_status = update_preference(install, "off")
         assert update_status["automatic"] is False and update_status["schedule"]["enabled"] is False
         passed("automatic_updates_off_removes_owned_schedule")
@@ -364,7 +367,7 @@ def exercise_archive(archive_path: Path, manifest: dict, powershell: Path, check
         subprocess.run([str(second_python), "-I", "-c", NATIVE_RUNTIME_CHECK, manifest["version"]], check=True, timeout=30)
         passed("reinstalled_pinned_python_package_and_tdlib")
         subprocess.run([str(second_python), "-I", "-c", MCP_DISCOVERY_CHECK, str(configuration), "all"], check=True, timeout=60)
-        passed("reinstall_preserves_all_opt_ins_45_tools")
+        passed("reinstall_preserves_all_opt_ins_49_tools")
         subprocess.run([str(second_python), "-I", "-m", "telegram_search_mcp.cli", "sending", "off"], check=True, timeout=30)
         configuration = plugin_configuration(marketplace, install, original)
         subprocess.run([str(second_python), "-I", "-c", MCP_DISCOVERY_CHECK, str(configuration), "pinning-groups"], check=True, timeout=60)

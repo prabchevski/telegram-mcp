@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.19.0 — Native poll writes
+
+- Prepare and send ordinary polls through the existing durable send workflow,
+  with anonymity, multiple selections and optional open answers.
+- Preview and apply native additions, permitted zero-vote option removals, and
+  poll closure. The tools reject rewriting a sent poll's question, option text
+  or voting settings.
+- Refresh managed tool allowlists while preserving owner preferences.
+
 ## 0.18.0 — Telegram navigation, scheduled changes and observed updates
 
 - Resolve Telegram message links to native IDs and get native links for

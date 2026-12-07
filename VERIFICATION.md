@@ -1,5 +1,13 @@
 # Verification
 
+## Version 0.19.0 — Native poll writes
+
+The pinned TDLib parser and synthetic sessions cover creation, exact recipient
+and message binding, account and operation identity, permission checks, option
+editing after votes, and durable timeout replay. A synthetic send verifies that
+the existing chat draft is preserved. The pinned TDLib parser runs without
+authorization. No authenticated Telegram accounts or chats are used.
+
 ## Version 0.18.0 — Navigation, scheduled changes and observed updates
 
 The implementation uses the pinned TDLib 1.8.67 contract. Native fixtures cover

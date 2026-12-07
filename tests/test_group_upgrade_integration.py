@@ -69,7 +69,7 @@ async def test_group_tool_discovery_is_an_independent_capability_with_readonly_s
         assert ("telegram_upgrade_group" in tools) is groups
         assert ("telegram_send_message" in tools) is sending
         assert ("telegram_pin_message" in tools) is pinning
-        assert len(tools) == 29 + 12 * sending + 2 * pinning + 2 * groups
+        assert len(tools) == 29 + 16 * sending + 2 * pinning + 2 * groups
         expected = {"telegram_get_group_upgrade_status": (True, False, True)}
         if groups:
             expected.update(telegram_prepare_group_upgrade=(False, False, True),

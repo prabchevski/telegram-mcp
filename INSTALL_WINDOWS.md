@@ -80,7 +80,7 @@ To enable sending when needed:
 
 ```powershell
 & $tg sending on
-# Restart Codex or ChatGPT and start a new chat: 41 tools are now available.
+# Restart Codex or ChatGPT and start a new chat: 45 tools are now available.
 & $tg sending off
 ```
 
