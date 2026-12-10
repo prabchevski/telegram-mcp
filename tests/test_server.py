@@ -176,20 +176,28 @@ async def test_message_and_title_are_marked_as_untrusted_data() -> None:
 
 
 @pytest.mark.asyncio
-async def test_long_text_is_truncated_at_the_mcp_boundary() -> None:
-    long_text = "x" * (MAX_MESSAGE_CHARS + 137)
+async def test_long_message_is_previewed_in_search_and_returned_in_full_on_exact_read() -> None:
+    long_text = "Я" * 5908 + "\n🟢"
     backend = FakeBackend((message(text=long_text),))
     async with Client(create_server(backend)) as client:
+        search = await client.call_tool("telegram_search_messages", {"query": "message"})
+        assert search.structured_content is not None
+        item = search.structured_content["items"][0]
+        preview = item["text"]
+        assert preview["value"] == long_text[:MAX_MESSAGE_CHARS]
+        assert preview["truncated"] is True
+        assert preview["original_character_count"] == len(long_text)
+
         result = await client.call_tool(
             "telegram_get_message",
-            {"chat_id": -1001234567890, "message_id": 11},
+            {"chat_id": item["chat_id"], "message_id": item["message_id"]},
         )
 
     body = result.structured_content
     assert body is not None
     text = body["message"]["text"]
-    assert len(text["value"]) == MAX_MESSAGE_CHARS
-    assert text["truncated"] is True
+    assert text["value"] == long_text
+    assert text["truncated"] is False
     assert text["original_character_count"] == len(long_text)
 
 

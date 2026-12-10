@@ -119,6 +119,7 @@ def register(mcp, backend, *, enable_sending=False):
         date_from is inclusive; date_to exclusive. Dates must include timezone, e.g.
         2026-09-16T00:00:00+01:00. Return next_cursor for more; never claim an entire period
         was checked before pagination finishes. Text is bounded and marked when truncated.
+        For a truncated item, pass its chat_id and message_id to telegram_get_message.
         """
         return HistoryPage.model_validate(await backend.get_chat_history(chat_id=chat_id, date_from=date_from,
             date_to=date_to, unread_only=unread_only, cursor=cursor, limit=limit))
@@ -139,6 +140,7 @@ def register(mcp, backend, *, enable_sending=False):
         Empty query allows attachment-only searches. sender_id is a positive user ID or
         negative chat ID. mention means unread mentions; voice includes video notes.
         Use timezone-qualified dates. Keep every filter unchanged when following cursor.
+        For a truncated item, pass its chat_id and message_id to telegram_get_message.
         """
         return HistoryPage.model_validate(await backend.search_chat_messages(chat_id=chat_id, query=query,
             sender_id=sender_id, media_type=media_type, topic_id=topic_id, date_from=date_from, date_to=date_to,

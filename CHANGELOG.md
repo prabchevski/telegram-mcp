@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.1 — Full message reads
+
+- Read the complete supported text or caption from Telegram with
+  `telegram_get_message`. Use the native IDs from a truncated search or history
+  preview to read the full message.
+
 ## 0.19.0 — Native poll writes
 
 - Prepare and send ordinary polls through the existing durable send workflow,

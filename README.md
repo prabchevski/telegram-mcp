@@ -1,6 +1,6 @@
 <div align="center">
 
-# Telegram MCP · 0.19.0
+# Telegram MCP · 0.19.1
 
 **Telegram, connected to your AI workflow.**
 
@@ -94,8 +94,10 @@ For global search, `count` is the number of messages in this page, not the numbe
 of all matches. Keep the same query and pass the returned `next_cursor` unchanged
 to continue. Short or empty pages can still have a cursor; stop only when it is
 null. For chat navigation, also keep chat/date/sender/media/topic filters unchanged.
-A tool error is not a successful zero-match page. Per-message text is capped at
-4,000 characters; `text.truncated` and `text.original_character_count` show clipping.
+A tool error is not a successful zero-match page. Search, history, and context
+return previews of up to 4,000 characters per item. When `text.truncated` is true,
+use `telegram_get_message` with that item's native IDs to read the complete text
+or caption available from Telegram.
 Voice/video-note records can be placeholders or existing Telegram transcripts;
 reading or searching does not itself start recognition.
 
@@ -114,7 +116,7 @@ private copy. Nothing is automatically opened or executed.
 | `telegram_search_messages` | Search the linked account's accessible cloud-chat history, up to 20 results per page |
 | `telegram_get_public_search_quota` | Check this account's free public-search quota for a query without running a search |
 | `telegram_search_public_posts` | Search public channel posts after a quota check and explicit user confirmation; free requests only |
-| `telegram_get_message` | Retrieve one message by chat and message IDs |
+| `telegram_get_message` | Read the complete supported text or caption of one message by native chat and message IDs |
 | `telegram_get_context` | Retrieve up to five supported text or voice/video-note messages on either side of an anchor |
 | `telegram_get_media` | Retrieve a photo, supported audio, PDF, or video thumbnail; previews up to 2 MiB, full media up to 12 MiB |
 
@@ -158,7 +160,7 @@ the cap. Name search covers chats already known to TDLib across lists; an exact
 @username can resolve a public chat without joining. Main/archive selects the list
 when the query is empty. To find chats in a folder, use `chat_list="folder"` and the
 folder's `folder_id`, with an optional name query. History includes uncaptioned media
-and service messages. Text is limited to 4,000 characters per item with explicit truncation metadata.
+and service messages. Text previews include explicit truncation metadata.
 Date ranges use timezone-qualified ISO 8601, with `date_from` inclusive and `date_to`
 exclusive. Keep filters unchanged when continuing a page. `voice` includes video
 notes, `mention` selects unread mentions, and `topic_id` means a forum topic ID.
