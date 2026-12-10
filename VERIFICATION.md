@@ -1,5 +1,11 @@
 # Verification
 
+## Version 0.19.1 — Full message reads
+
+The MCP regression uses a 5,910-character Unicode message. It checks that search
+reports a truncated preview and that an exact read with the returned native IDs
+returns the whole message and its original character count.
+
 ## Version 0.19.0 — Native poll writes
 
 The pinned TDLib parser and synthetic sessions cover creation, exact recipient

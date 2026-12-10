@@ -88,7 +88,9 @@ installation directories and explicit temporary client configurations for tests.
 Do not change the developer's real Telegram profile, Keychain, client settings, or
 LaunchAgents while implementing repository changes.
 
-- Preserve the original four read tools and their limits; current discovery is
+- Preserve the original four read tools and the limits on previews and media.
+  Exact-message reads return all supported text or caption available from
+  Telegram. Current discovery is
   29 tools by default, including poll audience reads and exact-message checkmark reactions. Sending, forwarding, inline bots and own-message editing bring the count to 45. Pinning brings it to 31, or 47 with sending. A separate group-upgrades opt-in adds two tools, for 49 with all opt-ins.
 - Never add credentials, session databases, runtime data, or installed environments.
 - Keep source archives allowlisted and Python dependencies locked in uv.lock.
