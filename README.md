@@ -340,6 +340,10 @@ any existing reaction by this account and refuses to act as a chat or channel.
 `unchanged` means the account already selected ✅. If the reply was lost,
 `unknown` can include the state TDLib currently shows.
 
+Pass `remove: true` with a new `operation_id` to remove this account's own ✅ from
+that message. Other reactions stay. `removed` requires a successful Telegram reply
+and an observed absence; `unchanged` means the account had no ✅ there.
+
 ### Native runtime upgrade
 
 TDLib is pinned to 1.8.67 and its exact source commit. Apple Silicon Macs use the

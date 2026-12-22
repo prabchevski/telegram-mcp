@@ -202,7 +202,7 @@ def encode_result(operation: str, result: Any, *, include_details: bool = True) 
         return _public_posts_result(result)
     if operation in WORKFLOW_OPERATIONS:
         value = _workflow_result(operation, result)
-        return _omit_missing_quote(value) if operation in _QUOTED_WORKFLOWS else value
+        return _omit_new_fields(operation, value)
     if operation in SPEECH_OPERATIONS:
         from .models import TranscriptionResult
         return TranscriptionResult.model_validate(result).model_dump(exclude={"trust_boundary"})
@@ -322,6 +322,12 @@ def _omit_missing_quote(value: dict) -> dict:
     if value.get("reply_quote") is None:
         value.pop("reply_quote", None)
     return value
+
+
+def _omit_new_fields(operation: str, value: dict) -> dict:
+    if operation in {"react_to_message", "get_reaction_status"} and not value.get("remove"):
+        value.pop("remove", None)
+    return _omit_missing_quote(value) if operation in _QUOTED_WORKFLOWS else value
 
 
 def _outgoing_result(value: Any) -> dict:

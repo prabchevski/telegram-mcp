@@ -54,7 +54,7 @@ class Native:
     def request(self, payload, timeout=None):
         self.calls.append(payload)
         operation = payload["@type"]
-        if operation in {"getMessage", "getMessageAvailableReactions", "addMessageReaction"}:
+        if operation in {"getMessage", "getMessageAvailableReactions", "addMessageReaction", "removeMessageReaction"}:
             assert {key: payload[key] for key in TARGET} == TARGET
         if operation == "getMessage":
             return {"@type": "message", "id": MESSAGE_ID + self.wrong_message, "chat_id": CHAT_ID,
@@ -79,6 +79,11 @@ class Native:
         if operation == "searchStickers":
             assert payload["emojis"] == "✅" and payload["sticker_type"] == {"@type": "stickerTypeCustomEmoji"}
             return {"@type": "stickers", "stickers": self.custom_stickers}
+        if operation == "removeMessageReaction":
+            if self.on_dispatch is not None:
+                self.on_dispatch(payload)
+            self.reactions.remove((payload["reaction_type"], True))
+            return {"@type": "ok"}
         assert operation == "addMessageReaction", payload
         if self.on_dispatch is not None:
             self.on_dispatch(payload)
@@ -222,3 +227,51 @@ async def test_two_default_mcp_clients_share_one_exact_dispatch(private_paths, t
             assert all(not reply.is_error and reply.structured_content == status.structured_content
                        for reply in replies), replies
     assert len(native.dispatches) == 1
+
+
+def removals(native):
+    return [payload for payload in native.calls if payload["@type"] == "removeMessageReaction"]
+
+
+@pytest.mark.parametrize("mark", [STANDARD, CUSTOM])
+def test_removal_drops_only_the_own_checkmark_once(tmp_path, mark):
+    native = Native()
+    native.reactions = [(OTHER, True), (mark, True), (STANDARD, False)]
+    spec = request().model_copy(update={"remove": True})
+    box = MessageReactions(tmp_path / "reactions")
+    result = box.react(native, spec)
+    assert result["status"] == "removed" and result["observed_chosen"] is False
+    assert native.reactions == [(OTHER, True), (STANDARD, False)] and not native.dispatches
+    assert removals(native) == [{"@type": "removeMessageReaction", **TARGET, "reaction_type": mark}]
+    assert box.react(native, spec) == result and len(removals(native)) == 1
+    with pytest.raises(ValueError, match="different reaction target"):
+        box.react(native, spec.model_copy(update={"remove": False}))
+
+
+def test_removal_without_an_own_checkmark_changes_nothing(tmp_path):
+    native = Native()
+    native.reactions = [(OTHER, True), (STANDARD, False)]
+    result = MessageReactions(tmp_path / "reactions").react(native, request().model_copy(update={"remove": True}))
+    assert result["status"] == "unchanged" and result["observed_chosen"] is False
+    assert not removals(native) and not result["dispatched"]
+
+
+@pytest.mark.parametrize("error,status", [(TimeoutError(), "unknown"), (TdlibError({"code": 400, "message": "refused"}), "failed")])
+def test_removal_reports_an_uncertain_or_refused_result(tmp_path, error, status):
+    native = Native()
+    native.reactions = [(STANDARD, True)]
+
+    def fail(_):
+        raise error
+
+    native.on_dispatch = fail
+    spec = request().model_copy(update={"remove": True})
+    box = MessageReactions(tmp_path / "reactions")
+    assert box.react(native, spec)["status"] == status
+    assert box.react(native, spec)["status"] == status and len(removals(native)) == 1
+
+
+def test_plain_reaction_results_keep_the_shape_known_to_older_clients(tmp_path):
+    from telegram_search_mcp.wire import encode_result
+    result = MessageReactions(tmp_path / "reactions").react(Native(), request())
+    assert "remove" not in encode_result("react_to_message", result)

@@ -5,7 +5,8 @@
 Synthetic sessions cover UTF-16 positions after emoji, captions, retained quote
 formatting, repeated, missing and edited fragments, durable replay, and results
 sent to clients started before the update. The pinned TDLib 1.8.67 parser reads
-the resulting `inputTextQuote` without authorization.
+the resulting `inputTextQuote` without authorization. Reaction tests cover removing
+only the selected own ✅, replay, refusal and an unknown outcome.
 
 ## Version 0.19.1 — Full message reads
 

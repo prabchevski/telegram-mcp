@@ -7,6 +7,8 @@
   point to one question of a longer message.
 - Reject a fragment that is missing, repeated or edited away before sending.
 - Return the quote stored in a native draft from `telegram_get_chat_draft`.
+- Remove this account's own ✅ from an exact message with `remove: true` in
+  `telegram_react_to_message`.
 
 ## 0.19.1 — Full message reads
 
