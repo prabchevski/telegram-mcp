@@ -1,6 +1,6 @@
 <div align="center">
 
-# Telegram MCP · 0.19.1
+# Telegram MCP · 0.20.0
 
 **Telegram, connected to your AI workflow.**
 
@@ -551,6 +551,12 @@ and be 60 seconds to 366 days in the future. Review the returned reply ID and Un
 schedule even when this MCP is closed. Expired schedules are rejected; they never
 silently become immediate messages. Both text and the existing document attachment
 are supported.
+
+Add `reply_quote` to answer one part of a longer message. Copy the fragment verbatim
+from its full text or caption, up to 1,024 UTF-16 units. It must occur exactly once.
+The fragment is checked again at sending: if the message was edited and no longer
+contains it, nothing is sent. The send result's `detail` says whether Telegram
+returned the same quote. `telegram_set_chat_draft` accepts the same option.
 
 To reschedule or cancel, select an exact entry from `telegram_get_scheduled_messages`.
 Call `telegram_prepare_scheduled_message_change` with that entry and a new UUID

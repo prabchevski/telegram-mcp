@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.0 — Quoted replies
+
+- Quote an exact fragment of a message with `reply_quote` in
+  `telegram_prepare_message` and `telegram_set_chat_draft`, so each answer can
+  point to one question of a longer message.
+- Reject a fragment that is missing, repeated or edited away before sending.
+- Return the quote stored in a native draft from `telegram_get_chat_draft`.
+
 ## 0.19.1 — Full message reads
 
 - Read the complete supported text or caption from Telegram with

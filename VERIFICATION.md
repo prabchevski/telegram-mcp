@@ -1,5 +1,12 @@
 # Verification
 
+## Version 0.20.0 — Quoted replies
+
+Synthetic sessions cover UTF-16 positions after emoji, captions, retained quote
+formatting, repeated, missing and edited fragments, durable replay, and results
+sent to clients started before the update. The pinned TDLib 1.8.67 parser reads
+the resulting `inputTextQuote` without authorization.
+
 ## Version 0.19.1 — Full message reads
 
 The MCP regression uses a 5,910-character Unicode message. It checks that search

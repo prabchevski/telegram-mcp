@@ -152,22 +152,27 @@ class Outbox:
         return {key: value.get(key) for key in (
             "draft_id", "status", "chat_id", "chat_title", "text", "file_name",
             "file_size", "file_sha256", "message_id", "detail", "reply_to_message_id", "topic_id", "scheduled_at",
+            "reply_quote",
         )}
 
     def prepare(self, session: Any, *, draft_id: str, recipient: str, text: str, file_path: str | None,
                 reply_to_message_id: int | None = None, topic_id: int | None = None, schedule_at: str | None = None,
-                _spec: dict | None = None, _relay: dict | None = None, _poll: dict | None = None) -> dict:
+                reply_quote: str | None = None, _spec: dict | None = None, _relay: dict | None = None, _poll: dict | None = None) -> dict:
         valid_id(draft_id)
         validate_content(text, file_path)
         from .navigation import timestamp
         for name, identifier in (("reply_to_message_id", reply_to_message_id), ("topic_id", topic_id)):
             if identifier is not None and (type(identifier) is not int or not 0 < identifier < (2**31 if name == "topic_id" else 2**53)):
                 raise ValueError("Invalid " + name)
+        from .reply_quotes import validate_quote
+        validate_quote(reply_quote, reply_to_message_id)
         scheduled_at = timestamp(schedule_at)
         spec = {"recipient": recipient, "text": text, "file_path": file_path}
         # Preserve old preparation identity when all new options are omitted.
         if reply_to_message_id is not None or topic_id is not None or schedule_at is not None:
             spec.update(reply_to_message_id=reply_to_message_id, topic_id=topic_id, schedule_at=schedule_at)
+        if reply_quote is not None:
+            spec["reply_quote"] = reply_quote
         if _relay is not None:
             if _spec is None or file_path is not None or any(option is not None for option in
                     (reply_to_message_id, topic_id, schedule_at)):
@@ -194,7 +199,7 @@ class Outbox:
             from .poll_writes import validate_poll_target
             validate_poll_target(session, chat, spec["chat_id"], poll)
         from .chat_drafts import reply
-        reply(session, chat["id"], reply_to_message_id, topic_id)
+        reply(session, chat["id"], reply_to_message_id, topic_id, reply_quote)
         if topic_id:
             session.request({"@type": "getForumTopic", "chat_id": chat["id"], "forum_topic_id": topic_id})
         with self.lock:
@@ -224,6 +229,7 @@ class Outbox:
                          "chat_id": int(chat["id"]), "chat_title": str(chat.get("title", ""))[:256],
                          "text": text, "file_name": None, "file_size": None, "file_sha256": None,
                          "reply_to_message_id": reply_to_message_id, "topic_id": topic_id, "scheduled_at": scheduled_at,
+                         "reply_quote": reply_quote,
                          "message_id": None, "detail": "Prepared locally; nothing sent", "created_at": time.time(),
                          "error_code": None, "error_message": None}
                 if _relay is not None:
@@ -272,6 +278,10 @@ class Outbox:
         value.update(status="failed" if failed else "scheduled" if scheduled else "sent", message_id=int(message["id"]),
                      detail="Telegram confirmed failure; no automatic retry" if failed else
                      "Telegram accepted the schedule; delivery is not yet confirmed" if scheduled else "Telegram confirmed sending")
+        if value.get("reply_quote") and not failed:
+            from .reply_quotes import quoted_text
+            confirmed = quoted_text(message.get("reply_to")) == value["reply_quote"]
+            value["detail"] += "; quote confirmed" if confirmed else "; Telegram did not confirm the quote, check the message"
         if failed:
             _record_failure(value, error if error is not None else _native_error(message.get("sending_state")),
                             outcome="Telegram confirmed failure", advice="no automatic retry")
@@ -311,7 +321,8 @@ class Outbox:
                 return self.public(value)
         from .chat_drafts import reply
         from .navigation import topic
-        reply_to = reply(session, value["chat_id"], value.get("reply_to_message_id"), value.get("topic_id"))
+        reply_to = reply(session, value["chat_id"], value.get("reply_to_message_id"), value.get("topic_id"),
+                         value.get("reply_quote"))
         relay_payload = None
         if value.get("relay"):
             from .relaying import dispatch_payload

@@ -41,6 +41,16 @@ _OPERATIONS = READ_OPERATIONS | OUTGOING_OPERATIONS | MANAGEMENT_OPERATIONS | SP
 # Exact, source-owned messages can provide extra specificity without echoing
 # arbitrary exception strings (notably Pydantic's input_value representations).
 _SAFE_DETAILS = {
+    ("ValueError", "reply_quote must be nonempty text without surrounding whitespace"):
+        "reply_quote must be nonempty text without surrounding whitespace.",
+    ("ValueError", "reply_quote is limited to 1024 UTF-16 units"):
+        "reply_quote is limited to 1024 UTF-16 units.",
+    ("ValueError", "reply_quote requires reply_to_message_id"):
+        "reply_quote requires reply_to_message_id.",
+    ("ValueError", "reply_quote is not a verbatim part of the message text or caption"):
+        "reply_quote is not a verbatim part of the message text or caption.",
+    ("ValueError", "reply_quote occurs more than once in the message; use a longer fragment"):
+        "reply_quote occurs more than once in the message; use a longer fragment.",
     ("ServiceBusyError", "Telegram request queue is full; retry later"): "Telegram request queue is full; retry later.",
     ("ServiceProtocolError", "Operation is not permitted"): "Operation is not permitted.",
     ("ServiceProtocolError", "Private service authentication failed"): "Private service authentication failed.",

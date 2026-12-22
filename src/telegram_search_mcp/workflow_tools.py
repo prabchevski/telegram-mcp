@@ -265,7 +265,8 @@ def register(mcp, backend, *, enable_sending=False):
         Text-only writes are supported. Non-text drafts are reported by content_type.
         Read-only; never clears or changes the user's draft.
         """
-        return DraftResult.model_validate(await backend.get_chat_draft(chat_id=chat_id, topic_id=topic_id))
+        return DraftResult.model_validate(await backend.get_chat_draft(chat_id=chat_id, topic_id=topic_id,
+            include_quote=True))
 
     if enable_sending:
         @mcp.tool(title="Prepare a change to a scheduled Telegram message", annotations=ToolAnnotations(
@@ -318,7 +319,10 @@ def register(mcp, backend, *, enable_sending=False):
                 topic_id: ForumTopicId = None,
                 parse_mentions: Annotated[bool, Field(description=(
                     "Convert public @username tokens in the draft text to native mention entities. "
-                    "Copy verified handles verbatim; omit when storing ordinary text."))] = False) -> DraftResult:
+                    "Copy verified handles verbatim; omit when storing ordinary text."))] = False,
+                reply_quote: Annotated[str | None, Field(max_length=1024, description=(
+                    "Optional verbatim fragment of the reply target to quote. It must occur exactly once in "
+                    "that message's text or caption; requires reply_to_message_id."))] = None) -> DraftResult:
             """Save a text draft in Telegram for the user to review/send in their Telegram app.
 
             Requires an explicit user instruction. First read get_chat_draft; pass its version
@@ -330,4 +334,5 @@ def register(mcp, backend, *, enable_sending=False):
             """
             return DraftResult.model_validate(await backend.set_chat_draft(chat_id=chat_id,
                 operation_id=operation_id, text=text, expected_version=expected_version,
-                reply_to_message_id=reply_to_message_id, topic_id=topic_id, parse_mentions=parse_mentions))
+                reply_to_message_id=reply_to_message_id, topic_id=topic_id, parse_mentions=parse_mentions,
+                reply_quote=reply_quote, include_quote=True))
