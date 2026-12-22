@@ -434,8 +434,8 @@ class TDLibBackend(WorkflowMethods):
     async def close(self) -> None:
         await asyncio.to_thread(self.close_sync)
 
-    async def prepare_message(self, *, draft_id: str, recipient: str, text: str, file_path: str | None, reply_to_message_id: int | None = None, topic_id: int | None = None, schedule_at: str | None = None, reply_quote: str | None = None) -> dict:
-        return await asyncio.to_thread(self._outgoing_sync, "prepare", draft_id=draft_id, recipient=recipient, text=text, file_path=file_path, reply_to_message_id=reply_to_message_id, topic_id=topic_id, schedule_at=schedule_at, reply_quote=reply_quote)
+    async def prepare_message(self, *, draft_id: str, recipient: str, text: str, file_path: str | None, reply_to_message_id: int | None = None, topic_id: int | None = None, schedule_at: str | None = None, reply_quote: str | None = None, silent: bool = False) -> dict:
+        return await asyncio.to_thread(self._outgoing_sync, "prepare", draft_id=draft_id, recipient=recipient, text=text, file_path=file_path, reply_to_message_id=reply_to_message_id, topic_id=topic_id, schedule_at=schedule_at, reply_quote=reply_quote, silent=silent)
 
     async def send_message(self, *, draft_id: str) -> dict:
         return await asyncio.to_thread(self._outgoing_sync, "send", draft_id=draft_id)

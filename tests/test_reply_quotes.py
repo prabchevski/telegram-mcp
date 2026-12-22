@@ -172,3 +172,16 @@ def test_pinned_parser_reads_the_quote_without_authorization(tmp_path):
     parsed = log.read_text(encoding="utf-8")
     block = re.search(r"quote = inputTextQuote \{(.*?)position = (\d+)", parsed, re.S)
     assert block and QUOTE in block[1] and int(block[2]) == native_quote(message(), QUOTE)["position"]
+
+
+@pytest.mark.parametrize("silent", [True, False])
+def test_silent_flag_reaches_telegram_and_is_part_of_the_draft(tmp_path, silent):
+    session, box, ident = Session(), Outbox(tmp_path / "outbox", 9), uuid.uuid4().hex
+    params = dict(draft_id=ident, recipient="1", text="Да", file_path=None, reply_to_message_id=5, reply_quote=QUOTE)
+    prepared = box.prepare(session, **params, silent=silent)
+    assert prepared["silent"] is (silent or None)
+    assert ("silent" in encode_result("prepare_message", prepared, include_details=True)) is silent
+    with pytest.raises(ValueError, match="different content"):
+        box.prepare(session, **params, silent=not silent)
+    assert Outbox(box.directory, 9).send(session, draft_id=ident)["status"] == "sent"
+    assert session.sent()[0]["options"]["disable_notification"] is silent

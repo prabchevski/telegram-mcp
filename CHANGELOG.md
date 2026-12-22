@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.0 — Silent messages
+
+- Deliver a prepared message without a notification sound with `silent: true`.
+
 ## 0.20.0 — Quoted replies
 
 - Quote an exact fragment of a message with `reply_quote` in

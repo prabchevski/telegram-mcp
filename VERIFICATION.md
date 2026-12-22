@@ -1,5 +1,10 @@
 # Verification
 
+## Version 0.21.0 — Silent messages
+
+Synthetic tests cover the native notification flag, its default, durable replay
+under the same draft ID, and results for clients started before the update.
+
 ## Version 0.20.0 — Quoted replies
 
 Synthetic sessions cover UTF-16 positions after emoji, captions, retained quote

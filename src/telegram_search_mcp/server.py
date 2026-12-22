@@ -396,6 +396,7 @@ def create_server(backend: TelegramBackend, *, enable_sending: bool = False,
             topic_id: Annotated[int | None, Field(ge=1, lt=2**31)] = None,
             schedule_at: Annotated[str | None, Field(max_length=40)] = None,
             reply_quote: Annotated[str | None, Field(max_length=1024)] = None,
+            silent: bool = False,
         ) -> OutgoingResult:
             """Prepare locally; does not send. Use only for an explicit user request to send.
 
@@ -409,6 +410,7 @@ def create_server(backend: TelegramBackend, *, enable_sending: bool = False,
             reply_quote highlights one verbatim fragment of that message (up to 1024 UTF-16
             units, unique in its text or caption). Use it to answer one question of several.
             A missing, repeated or since-edited fragment is rejected and nothing is sent.
+            silent=true delivers the message without a notification sound for the recipient.
             schedule_at is an ISO 8601 date with timezone, 60 seconds to 366 days ahead.
             The preview includes scheduled_at as Unix time. Expired schedules never fall
             back to immediate sending. Telegram executes an accepted schedule remotely.
@@ -418,7 +420,8 @@ def create_server(backend: TelegramBackend, *, enable_sending: bool = False,
                 draft_id=draft_id, recipient=recipient, text=text, file_path=file_path,
                 **({"reply_to_message_id": reply_to_message_id, "topic_id": topic_id, "schedule_at": schedule_at}
                    if reply_to_message_id is not None or topic_id is not None or schedule_at is not None else {}),
-                **({"reply_quote": reply_quote} if reply_quote is not None else {})))
+                **({"reply_quote": reply_quote} if reply_quote is not None else {}),
+                **({"silent": True} if silent else {})))
 
         @mcp.tool(title="Send a prepared Telegram message", annotations=ToolAnnotations(
             read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True))

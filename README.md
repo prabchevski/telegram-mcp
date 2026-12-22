@@ -1,6 +1,6 @@
 <div align="center">
 
-# Telegram MCP · 0.20.0
+# Telegram MCP · 0.21.0
 
 **Telegram, connected to your AI workflow.**
 
@@ -561,6 +561,9 @@ from its full text or caption, up to 1,024 UTF-16 units. It must occur exactly o
 The fragment is checked again at sending: if the message was edited and no longer
 contains it, nothing is sent. The send result's `detail` says whether Telegram
 returned the same quote. `telegram_set_chat_draft` accepts the same option.
+
+Pass `silent: true` to `telegram_prepare_message` to deliver without a notification
+sound. The preparation result returns `silent: true` for review; the default is unchanged.
 
 To reschedule or cancel, select an exact entry from `telegram_get_scheduled_messages`.
 Call `telegram_prepare_scheduled_message_change` with that entry and a new UUID

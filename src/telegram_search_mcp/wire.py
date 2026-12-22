@@ -94,12 +94,14 @@ def validate_request(value: Any) -> dict[str, Any]:
             raise ServiceProtocolError("Invalid outgoing detail flag")
         checked_params.remove("include_details")
     if operation == "prepare_message":
-        optional = {"reply_to_message_id", "topic_id", "schedule_at", "reply_quote"}
+        optional = {"reply_to_message_id", "topic_id", "schedule_at", "reply_quote", "silent"}
         if not required <= checked_params or checked_params - required - optional:
             raise ServiceProtocolError("Invalid operation parameters")
         for key in ("reply_to_message_id", "topic_id"):
             if params.get(key) is not None:
                 _integer(params[key], 1, 2**31 - 1 if key == "topic_id" else 2**53 - 1, key)
+        if type(params.get("silent", False)) is not bool:
+            raise ServiceProtocolError("Invalid silent")
         from .reply_quotes import validate_quote
         try:
             validate_quote(params.get("reply_quote"), params.get("reply_to_message_id"))
@@ -321,6 +323,8 @@ def _omit_missing_quote(value: dict) -> dict:
     # A client started before the update rejects result fields it does not know.
     if value.get("reply_quote") is None:
         value.pop("reply_quote", None)
+    if not value.get("silent"):
+        value.pop("silent", None)
     return value
 
 

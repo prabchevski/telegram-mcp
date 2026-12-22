@@ -152,12 +152,12 @@ class Outbox:
         return {key: value.get(key) for key in (
             "draft_id", "status", "chat_id", "chat_title", "text", "file_name",
             "file_size", "file_sha256", "message_id", "detail", "reply_to_message_id", "topic_id", "scheduled_at",
-            "reply_quote",
+            "reply_quote", "silent",
         )}
 
     def prepare(self, session: Any, *, draft_id: str, recipient: str, text: str, file_path: str | None,
                 reply_to_message_id: int | None = None, topic_id: int | None = None, schedule_at: str | None = None,
-                reply_quote: str | None = None, _spec: dict | None = None, _relay: dict | None = None, _poll: dict | None = None) -> dict:
+                reply_quote: str | None = None, silent: bool = False, _spec: dict | None = None, _relay: dict | None = None, _poll: dict | None = None) -> dict:
         valid_id(draft_id)
         validate_content(text, file_path)
         from .navigation import timestamp
@@ -166,6 +166,8 @@ class Outbox:
                 raise ValueError("Invalid " + name)
         from .reply_quotes import validate_quote
         validate_quote(reply_quote, reply_to_message_id)
+        if type(silent) is not bool:
+            raise ValueError("Invalid silent")
         scheduled_at = timestamp(schedule_at)
         spec = {"recipient": recipient, "text": text, "file_path": file_path}
         # Preserve old preparation identity when all new options are omitted.
@@ -173,6 +175,8 @@ class Outbox:
             spec.update(reply_to_message_id=reply_to_message_id, topic_id=topic_id, schedule_at=schedule_at)
         if reply_quote is not None:
             spec["reply_quote"] = reply_quote
+        if silent:
+            spec["silent"] = True
         if _relay is not None:
             if _spec is None or file_path is not None or any(option is not None for option in
                     (reply_to_message_id, topic_id, schedule_at)):
@@ -229,7 +233,7 @@ class Outbox:
                          "chat_id": int(chat["id"]), "chat_title": str(chat.get("title", ""))[:256],
                          "text": text, "file_name": None, "file_size": None, "file_sha256": None,
                          "reply_to_message_id": reply_to_message_id, "topic_id": topic_id, "scheduled_at": scheduled_at,
-                         "reply_quote": reply_quote,
+                         "reply_quote": reply_quote, "silent": silent or None,
                          "message_id": None, "detail": "Prepared locally; nothing sent", "created_at": time.time(),
                          "error_code": None, "error_message": None}
                 if _relay is not None:
@@ -360,7 +364,7 @@ class Outbox:
             self._save(value)
         try:
             message = session.request(relay_payload or {"@type": "sendMessage", "chat_id": value["chat_id"], "topic_id": topic(value.get("topic_id")),
-                                       "reply_to": reply_to, "options": {"@type": "messageSendOptions", "disable_notification": False,
+                                       "reply_to": reply_to, "options": {"@type": "messageSendOptions", "disable_notification": value.get("silent") is True,
                                        "from_background": False, "scheduling_state": ({"@type": "messageSchedulingStateSendAtDate",
                                        "send_date": value["scheduled_at"], "repeat_period": 0} if value.get("scheduled_at") else None)}, "reply_markup": None,
                                        "input_message_content": content}, timeout=30.0)

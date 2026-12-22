@@ -352,8 +352,8 @@ class SharedTelegramBackend(WorkflowMethods):
         # The daemon closes on explicit management stop or ten minutes idle.
         pass
 
-    async def prepare_message(self, *, draft_id: str, recipient: str, text: str, file_path: str | None, reply_to_message_id: int | None = None, topic_id: int | None = None, schedule_at: str | None = None, reply_quote: str | None = None) -> dict:
-        return await self._call("prepare_message", {"draft_id": draft_id, "recipient": recipient, "text": text, "file_path": file_path, "reply_to_message_id": reply_to_message_id, "topic_id": topic_id, "schedule_at": schedule_at, **({"reply_quote": reply_quote} if reply_quote is not None else {})})
+    async def prepare_message(self, *, draft_id: str, recipient: str, text: str, file_path: str | None, reply_to_message_id: int | None = None, topic_id: int | None = None, schedule_at: str | None = None, reply_quote: str | None = None, silent: bool = False) -> dict:
+        return await self._call("prepare_message", {"draft_id": draft_id, "recipient": recipient, "text": text, "file_path": file_path, "reply_to_message_id": reply_to_message_id, "topic_id": topic_id, "schedule_at": schedule_at, **({"reply_quote": reply_quote} if reply_quote is not None else {}), **({"silent": True} if silent else {})})
 
     async def send_message(self, *, draft_id: str) -> dict:
         return await self._call("send_message", {"draft_id": draft_id})
