@@ -1,5 +1,14 @@
 # Verification
 
+## Version 0.22.1 — Confirmation instructions
+
+Check the initialization instructions through an MCP client with optional
+writes disabled and enabled. Verify the distinction between a direct request
+and a draft, internal preview checks, ambiguous targets, irreversible changes,
+public search consent and duplicate prevention. Run the frozen suite, source
+audit and packaging checks. Verify the installed instructions over stdio
+without sending messages. Client behavior depends on its own approval settings.
+
 ## Version 0.22.0 — Expanded Telegram workflows
 
 Run the frozen test suite, source audit and platform packaging checks. Synthetic fixtures

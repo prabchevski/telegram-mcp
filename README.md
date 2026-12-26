@@ -1,6 +1,6 @@
 <div align="center">
 
-# Telegram MCP · 0.22.0
+# Telegram MCP · 0.22.1
 
 **Telegram, connected to your AI workflow.**
 
@@ -460,6 +460,24 @@ for add, or task_ids for complete or reopen. Review the selected tasks and use
 observed list again. Another client can still change it between that check and dispatch.
 After any timeout, use `telegram_get_checklist_edit_status` with the original operation
 ID and read the actual list. Never issue a replacement operation for an uncertain change.
+
+## When the agent asks for confirmation
+
+Telegram MCP sends these instructions to the agent when it connects.
+
+- “Send Alex the meeting link” authorizes sending if Alex and the link are
+  unambiguous. The agent checks the preview internally and sends once. Direct
+  requests to reply, forward, edit or change a reaction work the same way.
+- “Draft a reply to Alex” stops at the draft. If two contacts match Alex,
+  the agent asks which one you mean.
+- Reading and searching account history and transcribing voice or video notes
+  within the request need no additional question.
+- The agent asks before irreversible changes such as closing a poll or migrating
+  a group. Every new public-post query still requires a quota check and consent,
+  even when free.
+
+Client permission prompts and the optional macOS send dialog remain independent.
+These instructions leave your local permissions and enabled features unchanged.
 
 ## Codex Full Access on macOS
 

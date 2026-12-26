@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.1 — Fewer repeat confirmation questions
+
+- Tell agents at connection time to carry out clear user requests to send, reply, forward, edit or change a reaction after checking the preview internally. Draft-only requests stop at the draft.
+- Clarify ambiguous targets and ask before irreversible changes. Preserve public search consent, client approvals and duplicate protection.
+
 ## 0.22.0 — Saved Messages, engagement and native checklists
 
 - Browse Saved Messages by source, channel feeds and administrator events. See available viewers, read dates and reaction senders.
