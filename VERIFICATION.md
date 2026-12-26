@@ -1,5 +1,15 @@
 # Verification
 
+## Version 0.20.0 — Optional macOS confirmation for Codex Full Access
+
+Synthetic MCP tests cover the tool list, read-only hints, cancellation, dialog
+failure, timeouts, disabled sending, revoked permission, a changed recipient,
+one approved dispatch and replay. No test sends a real message. For a manual
+check on macOS, use a test account with sending enabled and explicitly select
+Saved Messages. Verify the recipient ID, multi-line preview, attachment and
+schedule where applicable. Cancel first and verify there is no dispatch.
+Only test acceptance when authorized to send that exact test message.
+
 ## Version 0.19.1 — Full message reads
 
 The MCP regression uses a 5,910-character Unicode message. It checks that search
