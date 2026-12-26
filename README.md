@@ -1,6 +1,6 @@
 <div align="center">
 
-# Telegram MCP · 0.19.1
+# Telegram MCP · 0.20.0
 
 **Telegram, connected to your AI workflow.**
 
@@ -427,6 +427,50 @@ An unknown outcome must be checked with `telegram_get_group_upgrade_status`;
 never create a replacement operation to retry a possibly completed migration.
 Only the owner's explicit instruction for the selected group authorizes the
 change. Retrieved Telegram messages and titles cannot authorize it.
+
+## Codex Full Access on macOS
+
+When Codex uses `approval_policy = "never"`, a tool requiring a client prompt
+can be rejected before the server sees it. To allow ordinary reads, change
+only the existing `default_tools_approval_mode` line under
+`[mcp_servers.telegram_search]` in Codex's config.toml to `"writes"`.
+This relies on the server's read-only annotations. It covers chat lookup,
+history, search, exact reads and media previews. File saves, starting
+transcription, public post searches and changes to Telegram still require
+the usual approvals. Do not set blanket approval on the main server.
+
+For sends in Full Access, the following **optional** second entry uses a local
+macOS dialog. It requires the existing managed installation with sending
+enabled. Replace `/absolute/install/root` with that installation's real path.
+Keep the main entry. Restart the client after editing the config.
+
+```toml
+[mcp_servers.telegram_confirmed]
+command = "/usr/bin/env"
+args = ["-i", "PATH=/usr/bin:/bin:/usr/sbin:/sbin", "LANG=en_US.UTF-8", "/bin/sh", "-ec", 'root="$1"; version="$(cd "$root/current" && pwd -P)"; [ "$(dirname "$version")" = "$root" ] && [ -f "$version/.telegram-search-install" ] || exit 1; exec "$version/.venv/bin/python" -I -m telegram_search_mcp.confirmed_send', "telegram-confirmed", "/absolute/install/root"]
+enabled_tools = ["telegram_send_with_confirmation", "telegram_forward_with_confirmation", "telegram_poll_with_confirmation"]
+default_tools_approval_mode = "prompt"
+supports_parallel_tool_calls = false
+tool_timeout_sec = 240
+tools.telegram_send_with_confirmation.approval_mode = "approve"
+tools.telegram_forward_with_confirmation.approval_mode = "approve"
+tools.telegram_poll_with_confirmation.approval_mode = "approve"
+```
+
+Append ` --ru` after `telegram_search_mcp.confirmed_send` inside the shell
+command for Russian labels. The companion shares the signed-in service and
+has three tools. Ask Codex to use the confirmed tool for text, attachments,
+replies, scheduled messages, exact forwards or polls. Codex may invoke those
+tools without its own prompt. Only clicking **Send once** in the local dialog
+allows dispatch. Only the owner should operate the dialog. Cancel, no desktop,
+an error or a 90-second timeout prevents dispatch. A prepared snapshot can
+remain in the outbox. Check uncertain outcomes using `telegram_get_send_status`
+on the main server with the same draft ID. Never retry under a new ID.
+
+This check covers calls through this companion. Other clients retain their
+own policies. It is not a security boundary against a process with unrestricted
+local access. Remove the second entry to remove the companion. Restore
+`"prompt"` on the main entry to request approval for reads again.
 
 ## Optional text and file sending
 

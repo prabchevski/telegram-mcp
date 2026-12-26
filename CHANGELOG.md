@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.0 — Optional macOS confirmation for Codex Full Access
+
+- Document Codex's read-only approval mode for the existing Telegram server.
+- Add an optional macOS companion for locally confirmed sends, forwards and
+  polls. It shares the existing outbox and requires sending to be enabled.
+  No default registration or approval preferences change.
+
 ## 0.19.1 — Full message reads
 
 - Read the complete supported text or caption from Telegram with
