@@ -100,6 +100,8 @@ class OutgoingState(OutputModel):
     reply_to_message_id: int | None = None
     topic_id: int | None = None
     scheduled_at: int | None = None
+    reply_quote: str | None = Field(default=None, max_length=1024)
+    silent: bool | None = None
 
 
 class OutgoingResult(OutgoingState):

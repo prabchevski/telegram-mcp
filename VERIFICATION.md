@@ -1,5 +1,18 @@
 # Verification
 
+## Version 0.21.0 — Local builds with silent delivery and quotes
+
+Synthetic tests cover the native notification flag, its default, durable replay
+under the same draft ID, and results for clients started before the update.
+
+### Quoted replies
+
+Synthetic sessions cover UTF-16 positions after emoji, captions, retained quote
+formatting, repeated, missing and edited fragments, durable replay, and results
+sent to clients started before the update. The pinned TDLib 1.8.67 parser reads
+the resulting `inputTextQuote` without authorization. Reaction tests cover removing
+only the selected own ✅, replay, refusal and an unknown outcome.
+
 ## Version 0.20.0 — Optional macOS confirmation for Codex Full Access
 
 Synthetic MCP tests cover the tool list, read-only hints, cancellation, dialog

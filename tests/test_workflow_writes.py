@@ -191,7 +191,7 @@ def test_draft_replay_reads_an_operation_record_from_before_mentions(tmp_path):
     record = directory / (request.operation_id + ".json")
     old_result = result(request, None, status="unknown", operation_id=request.operation_id)
     record.write_text(json.dumps({"user_id": session.user_id,
-        "spec": request.model_dump(exclude={"parse_mentions"}), "result": old_result}))
+        "spec": request.model_dump(exclude={"parse_mentions", "include_quote", "reply_quote"}), "result": old_result}))
     record.chmod(0o600)
     assert set_draft(session, request, directory) == old_result
     assert not session.calls

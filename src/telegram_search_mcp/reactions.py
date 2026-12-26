@@ -26,12 +26,13 @@ class ReactionStatusRequest(Request):
 class ReactionRequest(ReactionStatusRequest):
     chat_id: ChatId
     message_id: MessageId
+    remove: bool = False
 
 
 class ReactionResult(ReactionRequest, OutputModel):
     user_id: MessageId
     reaction: Literal["✅"] = CHECKMARK
-    status: Literal["reacted", "unchanged", "failed", "unknown"] = "unknown"
+    status: Literal["reacted", "removed", "unchanged", "failed", "unknown"] = "unknown"
     dispatched: bool = False
     telegram_acknowledged: bool = False
     custom_emoji_id: CustomEmojiId | None = None
@@ -191,7 +192,7 @@ class MessageReactions:
 
     def react(self, session, request: ReactionRequest) -> dict:
         path = self.directory / (request.operation_id + ".json")
-        target = request.model_dump(exclude={"operation_id"})
+        target = request.model_dump(exclude={"operation_id", "remove"})
         with self.lock:
             try:
                 path.lstat()
@@ -199,7 +200,8 @@ class MessageReactions:
                 pass
             else:
                 record = self._load(session, path)
-                if (record.chat_id, record.message_id) != (request.chat_id, request.message_id):
+                if ((record.chat_id, record.message_id, record.remove)
+                        != (request.chat_id, request.message_id, request.remove)):
                     raise ValueError("operation_id already belongs to a different reaction target")
                 return self.status(session, request.operation_id)
             record = ReactionResult(**request.model_dump(), user_id=session.user_id)
@@ -209,22 +211,23 @@ class MessageReactions:
                 chosen_custom = [item["custom_emoji_id"] for item in chosen
                                  if item.get("@type") == "reactionTypeCustomEmoji"
                                  and custom_id(item.get("custom_emoji_id")) is not None]
-                if record.payload() in chosen:
-                    record.status, record.observed_chosen = "unchanged", True
-                    return self._save(path, record)
-                if found := lookup_checkmarks(session, chosen_custom):
+                present = record.payload() in chosen
+                if not present and (found := lookup_checkmarks(session, chosen_custom)):
                     record.custom_emoji_id = next(item for item in chosen_custom if item in found)
-                    record.status, record.observed_chosen = "unchanged", True
+                    present = True
+                record.observed_chosen = present
+                if present is not request.remove:
+                    record.status = "unchanged"
                     return self._save(path, record)
-                record.observed_chosen = False
-                # TDLib can drop an old reaction when it adds a new one at the account limit.
-                if chosen:
-                    record.status, record.error = "failed", "would_risk_replacing_existing_reaction"
-                    return self._save(path, record)
-                available, record.custom_emoji_id = available_checkmark(session, target)
-                if not available:
-                    record.status, record.error = "failed", "checkmark_unavailable"
-                    return self._save(path, record)
+                if not request.remove:
+                    # TDLib can drop an old reaction when it adds a new one at the account limit.
+                    if chosen:
+                        record.status, record.error = "failed", "would_risk_replacing_existing_reaction"
+                        return self._save(path, record)
+                    available, record.custom_emoji_id = available_checkmark(session, target)
+                    if not available:
+                        record.status, record.error = "failed", "checkmark_unavailable"
+                        return self._save(path, record)
             except (ValueError, KeyError, TypeError, TimeoutError, RuntimeError):
                 record.status, record.error = "failed", "preflight_unavailable"
                 return self._save(path, record)
@@ -234,9 +237,14 @@ class MessageReactions:
             record.observed_chosen = None
             self._save(path, record)
             try:
-                response = session.request({"@type": "addMessageReaction", **target,
-                                            "reaction_type": record.payload(), "is_big": False,
-                                            "update_recent_reactions": False})
+                if record.remove:
+                    # Names one own reaction; other own and other people's reactions stay.
+                    response = session.request({"@type": "removeMessageReaction", **target,
+                                                "reaction_type": record.payload()})
+                else:
+                    response = session.request({"@type": "addMessageReaction", **target,
+                                                "reaction_type": record.payload(), "is_big": False,
+                                                "update_recent_reactions": False})
                 if not isinstance(response, dict) or response.get("@type") != "ok":
                     return record.model_dump(mode="json")
             except TdlibError as exc:
@@ -264,7 +272,7 @@ class MessageReactions:
                 except (ValueError, KeyError, TypeError, TimeoutError, RuntimeError):
                     return record.model_dump(mode="json")
                 # TDLib can show an optimistic reaction before the server replies.
-                if record.telegram_acknowledged and record.observed_chosen:
-                    record.status, record.error = "reacted", None
+                if record.telegram_acknowledged and record.observed_chosen is not record.remove:
+                    record.status, record.error = ("removed" if record.remove else "reacted"), None
                 return self._save(path, record)
             return record.model_dump(mode="json")

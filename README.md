@@ -1,6 +1,6 @@
 <div align="center">
 
-# Telegram MCP · 0.20.0
+# Telegram MCP · 0.21.0
 
 **Telegram, connected to your AI workflow.**
 
@@ -340,6 +340,10 @@ any existing reaction by this account and refuses to act as a chat or channel.
 `unchanged` means the account already selected ✅. If the reply was lost,
 `unknown` can include the state TDLib currently shows.
 
+Pass `remove: true` with a new `operation_id` to remove this account's own ✅ from
+that message. Other reactions stay. `removed` requires a successful Telegram reply
+and an observed absence; `unchanged` means the account had no ✅ there.
+
 ### Native runtime upgrade
 
 TDLib is pinned to 1.8.67 and its exact source commit. Apple Silicon Macs use the
@@ -595,6 +599,15 @@ and be 60 seconds to 366 days in the future. Review the returned reply ID and Un
 schedule even when this MCP is closed. Expired schedules are rejected; they never
 silently become immediate messages. Both text and the existing document attachment
 are supported.
+
+Add `reply_quote` to answer one part of a longer message. Copy the fragment verbatim
+from its full text or caption, up to 1,024 UTF-16 units. It must occur exactly once.
+The fragment is checked again at sending: if the message was edited and no longer
+contains it, nothing is sent. The send result's `detail` says whether Telegram
+returned the same quote. `telegram_set_chat_draft` accepts the same option.
+
+Pass `silent: true` to `telegram_prepare_message` to deliver without a notification
+sound. The preparation result returns `silent: true` for review; the default is unchanged.
 
 To reschedule or cancel, select an exact entry from `telegram_get_scheduled_messages`.
 Call `telegram_prepare_scheduled_message_change` with that entry and a new UUID

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.21.0 — Local builds with silent delivery and quotes
+
+- Deliver a prepared message without a notification sound with `silent: true`.
+
+### Quoted replies
+
+- Quote an exact fragment of a message with `reply_quote` in
+  `telegram_prepare_message` and `telegram_set_chat_draft`, so each answer can
+  point to one question of a longer message.
+- Reject a fragment that is missing, repeated or edited away before sending.
+- Return the quote stored in a native draft from `telegram_get_chat_draft`.
+- Remove this account's own ✅ from an exact message with `remove: true` in
+  `telegram_react_to_message`.
+
 ## 0.20.0 — Optional macOS confirmation for Codex Full Access
 
 - Document Codex's read-only approval mode for the existing Telegram server.

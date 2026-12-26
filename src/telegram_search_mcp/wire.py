@@ -94,12 +94,19 @@ def validate_request(value: Any) -> dict[str, Any]:
             raise ServiceProtocolError("Invalid outgoing detail flag")
         checked_params.remove("include_details")
     if operation == "prepare_message":
-        optional = {"reply_to_message_id", "topic_id", "schedule_at"}
+        optional = {"reply_to_message_id", "topic_id", "schedule_at", "reply_quote", "silent"}
         if not required <= checked_params or checked_params - required - optional:
             raise ServiceProtocolError("Invalid operation parameters")
         for key in ("reply_to_message_id", "topic_id"):
             if params.get(key) is not None:
                 _integer(params[key], 1, 2**31 - 1 if key == "topic_id" else 2**53 - 1, key)
+        if type(params.get("silent", False)) is not bool:
+            raise ServiceProtocolError("Invalid silent")
+        from .reply_quotes import validate_quote
+        try:
+            validate_quote(params.get("reply_quote"), params.get("reply_to_message_id"))
+        except ValueError as exc:
+            raise ServiceProtocolError(str(exc)) from None
         from .navigation import timestamp
         try:
             schedule = params.get("schedule_at")
@@ -196,7 +203,8 @@ def encode_result(operation: str, result: Any, *, include_details: bool = True) 
     if operation == "search_public_posts":
         return _public_posts_result(result)
     if operation in WORKFLOW_OPERATIONS:
-        return _workflow_result(operation, result)
+        value = _workflow_result(operation, result)
+        return _omit_new_fields(operation, value)
     if operation in SPEECH_OPERATIONS:
         from .models import TranscriptionResult
         return TranscriptionResult.model_validate(result).model_dump(exclude={"trust_boundary"})
@@ -205,7 +213,7 @@ def encode_result(operation: str, result: Any, *, include_details: bool = True) 
         if not include_details:
             for key in ("reply_to_message_id", "topic_id", "scheduled_at"):
                 value.pop(key)
-        return value
+        return _omit_missing_quote(value)
     if operation in MANAGEMENT_OPERATIONS:
         return result
     if operation in {"search_messages", "list_voice_messages"}:
@@ -304,6 +312,26 @@ def decode_result(operation: str, value: Any) -> Any:
             raise ServiceProtocolError("Media exceeds service transfer limit")
         return RawMedia(**{**value, "data": data})
     raise ServiceProtocolError("Operation is not permitted")
+
+
+# Results that share OutgoingState or DraftResult with clients released before quotes.
+_QUOTED_WORKFLOWS = frozenset({"get_chat_draft", "set_chat_draft", "prepare_forward", "prepare_inline_message",
+                               "prepare_poll"})
+
+
+def _omit_missing_quote(value: dict) -> dict:
+    # A client started before the update rejects result fields it does not know.
+    if value.get("reply_quote") is None:
+        value.pop("reply_quote", None)
+    if not value.get("silent"):
+        value.pop("silent", None)
+    return value
+
+
+def _omit_new_fields(operation: str, value: dict) -> dict:
+    if operation in {"react_to_message", "get_reaction_status"} and not value.get("remove"):
+        value.pop("remove", None)
+    return _omit_missing_quote(value) if operation in _QUOTED_WORKFLOWS else value
 
 
 def _outgoing_result(value: Any) -> dict:
