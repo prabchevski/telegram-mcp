@@ -182,7 +182,8 @@ def error_result(exc: Exception, operation: str = "service") -> dict[str, str]:
         "prepare_scheduled_message_change", "apply_scheduled_message_change",
         "get_scheduled_message_change_status",
     } and category in {"internal", "timeout", "unavailable", "busy"}
-    if (ambiguous_send or ambiguous_draft or ambiguous_edit or ambiguous_pin
+    ambiguous_checklist = operation == "apply_checklist_edit" and category in {"internal", "timeout", "unavailable", "busy"}
+    if (ambiguous_checklist or ambiguous_send or ambiguous_draft or ambiguous_edit or ambiguous_pin
             or ambiguous_reaction or ambiguous_upgrade or ambiguous_schedule):
         retryable = False
     ident = uuid.uuid4().hex
@@ -203,6 +204,8 @@ def error_result(exc: Exception, operation: str = "service") -> dict[str, str]:
         message += " Check the same operation_id with get_reaction_status; never create a replacement to retry."
     if ambiguous_upgrade:
         message += " Check the SAME operation_id with get_group_upgrade_status; never create a replacement to retry."
+    if ambiguous_checklist:
+        message += " Check the same operation_id with get_checklist_edit_status before any retry."
     if ambiguous_schedule:
         message += (" Check the same operation_id with get_scheduled_message_change_status. "
                     "Do not create a replacement to retry.")

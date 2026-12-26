@@ -43,7 +43,7 @@ software already running under your account. The AI client receives the Telegram
 results returned by tools and handles them under its own policies.
 
 Client launchers clear inherited injection variables and use an absolute Python path
-with `-I` isolation. TDLib 1.8.67 is loaded from the locked wheel on Apple Silicon and Windows x64
+with `-I` isolation. TDLib 1.8.73 is loaded from the locked wheel on Apple Silicon and Windows x64
 or a pinned source build on Intel; its version and source commit are verified.
 Project environment variables cannot select another database through
 `TGSEARCH_DATA_DIR` or another library through `TDJSON_LIBRARY`.
@@ -85,7 +85,7 @@ requests and run `service stop` first.
 | Media | Text and structured metadata for both clients |
 | Full image | Additional `_meta` containing the Codex `original` hint |
 | Transfer | Preview ≤2 MiB, full ≤12 MiB; format rendering varies by client |
-| TDLib | 1.8.67, commit `d1085f9cebc5a62379991ae1652673954f229c1f`; other builds are rejected |
+| TDLib | 1.8.73, commit `61f2c63ee8aa0020f00d1d937b3eefb47a466767`; other builds are rejected |
 
 A profile is bound to one Telegram account; an account mismatch is rejected.
 A private `profile-source.json` in the shared root can select the fixed `codex` or
@@ -195,9 +195,9 @@ and approval prompts. Existing proxies cannot bypass a later local disable switc
 The fixed local protocol adds prepare_message, send_message and get_send_status.
 No generic TDLib request transport is exposed. They use the same serialized worker
 and account-bound session as reads. Requests are bounded to 32 KiB; files are local
-snapshots, never JSON payloads. Attachments use TDLib 1.8.67 inputMessageDocument, plain
+snapshots, never JSON payloads. Attachments use TDLib 1.8.73 inputMessageDocument, plain
 text uses inputMessageText, and updates distinguish SendSucceeded from SendFailed.
-Schema reference: https://github.com/tdlib/td/blob/d1085f9cebc5a62379991ae1652673954f229c1f/td/generate/scheme/td_api.tl
+Schema reference: https://github.com/tdlib/td/blob/61f2c63ee8aa0020f00d1d937b3eefb47a466767/td/generate/scheme/td_api.tl
 
 Each UUID draft has a private durable state file under the profile outbox. Preparation
 pins a numeric cloud-chat recipient and copies a bounded local attachment. Sending

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.22.0 — Saved Messages, engagement and native checklists
+
+- Browse Saved Messages by source, channel feeds and administrator events. See available viewers, read dates and reaction senders.
+- Search for polls, replies, unread reactions and votes. Filter forum topics and request media counts.
+- Read and manage checklists. Preview widget captions without running markup. Get likely languages and transcribe a selected OGG/Opus file.
+- Include silent delivery, exact reply quotes in messages and drafts, and removal of the linked account's own checkmark. The optional macOS confirmation dialog shows quote and silent delivery.
+- Update TDLib to 1.8.73 and MCP Python SDK to 2.4.1. Preserve existing client approval choices and opt-ins.
+
 ## 0.21.0 — Local builds with silent delivery and quotes
 
 - Deliver a prepared message without a notification sound with `silent: true`.

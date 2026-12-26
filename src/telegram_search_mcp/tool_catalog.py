@@ -15,6 +15,24 @@ SCHEDULE_CHANGE_TOOLS = (
     "telegram_apply_scheduled_message_change",
 )
 
+INSIGHT_TOOLS = (
+    "telegram_get_message_engagement",
+    "telegram_list_saved_topics",
+    "telegram_get_saved_topic_history",
+    "telegram_get_chat_event_log",
+    "telegram_get_chat_message_counts",
+    "telegram_get_newsfeed",
+    "telegram_get_speech_recognition_languages",
+    "telegram_transcribe_file",
+    "telegram_get_checklist",
+    "telegram_get_checklist_edit_status",
+)
+CHECKLIST_WRITE_TOOLS = (
+    "telegram_prepare_checklist",
+    "telegram_prepare_checklist_edit",
+    "telegram_apply_checklist_edit",
+)
+
 DEFAULT_TOOLS = (
     "telegram_search_messages",
     "telegram_get_message",
@@ -38,6 +56,7 @@ DEFAULT_TOOLS = (
     *REACTION_TOOLS,
     "telegram_get_poll",
     *NAVIGATION_AND_CHANGE_TOOLS,
+    *INSIGHT_TOOLS,
 )
 
 GROUP_UPGRADE_TOOLS = (
@@ -75,6 +94,7 @@ OUTGOING_TOOLS = (
     *EDIT_TOOLS,
     *SCHEDULE_CHANGE_TOOLS,
     *POLL_WRITE_TOOLS,
+    *CHECKLIST_WRITE_TOOLS,
 )
 
 

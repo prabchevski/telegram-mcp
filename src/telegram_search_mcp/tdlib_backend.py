@@ -144,6 +144,9 @@ class TdlibSession:
                 from .native_runtime import verify
                 verify(self.transport.library_path)
                 self.client = TdClient(self.transport)
+                from .insights import SavedTopics
+                self.saved_topics = SavedTopics()
+                self.client.add_update_handler(self.saved_topics.observe)
                 machine = AuthorizationMachine(parameters, SCHEMA)
                 self.authorization = AuthorizationController(self.client, machine)
                 self.authorization.begin()
@@ -449,7 +452,8 @@ class TDLibBackend(WorkflowMethods):
 
         valid_id(draft_id)
         base = profile_root(self.profile)
-        directories = {"outbox": "_outbox", "relay-outbox": "_relay_outbox", "poll-outbox": "_poll_outbox"}
+        directories = {"outbox": "_outbox", "relay-outbox": "_relay_outbox", "poll-outbox": "_poll_outbox",
+                       "checklist-outbox": "_checklist_outbox"}
         matches = [name for name in directories if (base / name / draft_id).exists()]
         if len(matches) > 1 or (kind is not None and matches and kind != matches[0]):
             raise ValueError("draft_id already belongs to different content")
@@ -1017,6 +1021,9 @@ def _extract_text(content: Any) -> tuple[str, str] | None:
     if not isinstance(content, dict):
         return None
     content_type = str(content.get("@type", ""))
+    if content_type in {"messagePoll", "messageChecklist", "messageWidget"}:
+        from .insights import readable_content
+        return readable_content(content), content_type
     if content_type in {"messageVoiceNote", "messageVideoNote"}:
         key = "voice_note" if content_type == "messageVoiceNote" else "video_note"
         media = content.get(key) or {}

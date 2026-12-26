@@ -37,8 +37,8 @@ CASES = [
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("sending,pinning,count", [(False, False, 29), (True, False, 45),
-    (False, True, 31), (True, True, 47)])
+@pytest.mark.parametrize("sending,pinning,count", [(False, False, 39), (True, False, 58),
+    (False, True, 41), (True, True, 60)])
 async def test_discovery_and_query_annotations(sending, pinning, count):
     async with Client(create_server(object(), enable_sending=sending, enable_pinning=pinning)) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}

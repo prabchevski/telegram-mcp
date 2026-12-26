@@ -26,7 +26,9 @@ FolderId = Annotated[int, Field(strict=True, ge=2, lt=2**31)]
 ChatId = Annotated[int, Field(strict=True, gt=-(2**53), lt=2**53), AfterValidator(nonzero)]
 Limit = Annotated[int, Field(strict=True, ge=1, le=20)]
 FILTERS = {"all": None, "document": "Document", "photo": "Photo", "video": "Video",
-           "audio": "Audio", "voice": "VoiceAndVideoNote", "link": "Url", "mention": "UnreadMention", "pinned": "Pinned"}
+           "audio": "Audio", "voice": "VoiceAndVideoNote", "link": "Url", "mention": "UnreadMention", "pinned": "Pinned",
+           "poll": "Poll", "all_mentions": "Mention", "unread_reaction": "UnreadReaction",
+           "unread_poll_vote": "UnreadPollVote"}
 
 
 class Request(BaseModel):
@@ -82,8 +84,16 @@ class HistoryRequest(Request):
 class SearchRequest(HistoryRequest):
     query: str = Field(default="", max_length=200)
     sender_id: ChatId | None = None
-    media_type: Literal["all", "document", "photo", "video", "audio", "voice", "link", "mention", "pinned"] = "all"
+    media_type: Literal["all", "document", "photo", "video", "audio", "voice", "link", "mention", "pinned", "poll", "all_mentions", "unread_reaction", "unread_poll_vote"] = "all"
     topic_id: TopicId | None = None
+
+
+    @model_validator(mode="after")
+    def check_filter(self):
+        if self.media_type in {"mention", "unread_reaction", "unread_poll_vote"} and (
+                self.query or self.sender_id is not None):
+            raise ValueError("Unread event filters cannot be combined with text or sender")
+        return self
 
 
 class ThreadRequest(Request):
@@ -156,6 +166,9 @@ def message_record(message: dict, chat: dict) -> HistoryMessage:
     kind = content.get("@type", "messageUnsupported")
     formatted = content.get("text") if kind == "messageText" else content.get("caption")
     value = (formatted or {}).get("text", "")
+    if kind in {"messagePoll", "messageChecklist", "messageWidget"}:
+        from .insights import readable_content
+        value = readable_content(content)
     file_name, file_size = None, None
     for key in ("document", "audio", "video", "voice_note", "video_note", "animation"):
         media = content.get(key)

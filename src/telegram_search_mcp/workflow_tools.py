@@ -101,14 +101,18 @@ def register(mcp, backend, *, enable_sending=False):
     @mcp.tool(title="List Telegram forum topics", annotations=READ)
     async def telegram_list_forum_topics(chat_id: NativeChatId,
             query: Annotated[str, Field(max_length=200)] = "", unread_only: bool = False,
-            cursor: PageCursor = None, limit: PageLimit = 20) -> ListForumTopicsResult:
+            cursor: PageCursor = None, limit: PageLimit = 20,
+            state: Literal["all", "open", "closed"] = "all",
+            icon_custom_emoji_id: Annotated[str | None, Field(pattern=r"^-?[1-9][0-9]{0,18}$")] = None) -> ListForumTopicsResult:
         """Find topics in an accessible forum by title or unread status.
 
         Use returned native topic_id values in chat search, replies, and drafts.
         Follow next_cursor with the same filters, including after a short page.
         """
         return ListForumTopicsResult.model_validate(await backend.list_forum_topics(
-            chat_id=chat_id, query=query, unread_only=unread_only, cursor=cursor, limit=limit))
+            chat_id=chat_id, query=query, unread_only=unread_only, cursor=cursor, limit=limit,
+            **({"state": state} if state != "all" else {}),
+            **({"icon_custom_emoji_id": icon_custom_emoji_id} if icon_custom_emoji_id else {})))
 
     @mcp.tool(title="Read Telegram history by date or unread status", annotations=READ)
     async def telegram_get_chat_history(chat_id: NativeChatId, date_from: DateFrom = None,
@@ -130,7 +134,7 @@ def register(mcp, backend, *, enable_sending=False):
             sender_id: Annotated[ChatId | None, Field(description=(
                 "Exact native sender ID from returned message metadata: positive for a user, negative for a chat. "
                 "Omit to include all senders."))] = None,
-            media_type: Annotated[Literal["all", "document", "photo", "video", "audio", "voice", "link", "mention", "pinned"],
+            media_type: Annotated[Literal["all", "document", "photo", "video", "audio", "voice", "link", "mention", "pinned", "poll", "all_mentions", "unread_reaction", "unread_poll_vote"],
                 Field(description=("Native message filter. all adds no media filter; voice includes voice and video notes; "
                                    "mention selects unread mentions; pinned selects pinned messages."))] = "all",
             topic_id: ForumTopicId = None, date_from: DateFrom = None, date_to: DateTo = None,
@@ -139,6 +143,8 @@ def register(mcp, backend, *, enable_sending=False):
 
         Empty query allows attachment-only searches. sender_id is a positive user ID or
         negative chat ID. mention means unread mentions; voice includes video notes.
+        all_mentions includes replies. For mention, unread_reaction and unread_poll_vote,
+        omit query and sender_id. For poll results pass the exact IDs to telegram_get_poll.
         Use timezone-qualified dates. Keep every filter unchanged when following cursor.
         For a truncated item, pass its chat_id and message_id to telegram_get_message.
         """

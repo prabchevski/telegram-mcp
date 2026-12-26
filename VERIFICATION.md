@@ -1,5 +1,18 @@
 # Verification
 
+## Version 0.22.0 — Expanded Telegram workflows
+
+Run the frozen test suite, source audit and platform packaging checks. Synthetic fixtures
+cover cloud-only reads, restricted viewers, feed pagination, saved topics, structured
+checklists, replay, changed tasks, language hints and file cleanup. Exercise the normal
+and optional macOS tool catalogs without sending real messages.
+
+For authenticated acceptance, use an explicitly selected chat. Check feature availability
+on the linked account. Verify a known poll and a reply, then compare visible reactions
+and an existing checklist to Telegram. Never infer unread status from unavailable data.
+File transcription uploads audio and can consume quota. Writes and uploads require their
+own explicit owner request. Synthetic checks make no claim about account eligibility.
+
 ## Version 0.21.0 — Local builds with silent delivery and quotes
 
 Synthetic tests cover the native notification flag, its default, durable replay

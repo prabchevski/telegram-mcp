@@ -107,10 +107,20 @@ async def test_server_exposes_reads_and_explicit_speech_request() -> None:
         "telegram_list_chat_folders", "telegram_list_forum_topics",
         "telegram_list_chat_members", "telegram_get_chat_changes",
         "telegram_get_scheduled_message_change_status",
+            "telegram_get_message_engagement",
+            "telegram_list_saved_topics",
+            "telegram_get_saved_topic_history",
+            "telegram_get_chat_event_log",
+            "telegram_get_chat_message_counts",
+            "telegram_get_newsfeed",
+            "telegram_get_speech_recognition_languages",
+            "telegram_transcribe_file",
+            "telegram_get_checklist",
+            "telegram_get_checklist_edit_status",
     }
     for tool in result.tools:
         assert tool.annotations is not None
-        assert tool.annotations.read_only_hint is (tool.name not in {"telegram_transcribe_voice", "telegram_download_file", "telegram_search_public_posts",
+        assert tool.annotations.read_only_hint is (tool.name not in {"telegram_transcribe_file", "telegram_transcribe_voice", "telegram_download_file", "telegram_search_public_posts",
             "telegram_react_to_message", "telegram_get_chat_changes"})
         assert tool.annotations.destructive_hint is (tool.name == "telegram_get_chat_changes")
         assert tool.annotations.open_world_hint is True

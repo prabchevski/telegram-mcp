@@ -106,7 +106,7 @@ or terminate unrelated processes.
 ### macOS: Codex or Gemini CLI
 
 The installer requires Homebrew and working Apple command-line tools. It installs
-uv, Python 3.13, and the dependencies in `uv.lock`. TDLib 1.8.67 is pinned by version
+uv, Python 3.13, and the dependencies in `uv.lock`. TDLib 1.8.73 is pinned by version
 and commit: Apple Silicon uses a verified wheel; Intel builds the official source
 once with cmake, gperf, and OpenSSL, which can take several minutes.
 If Homebrew or Apple's tools are missing, help install them using their official
@@ -190,9 +190,9 @@ in a new chat. Do not report missing authorization as success.
 - On Windows, check the personal marketplace entry and installed plugin. If the
   app needs a restart, complete everything else and leave one clear instruction:
   restart, enable Telegram MCP, and open a new chat.
-- Perform MCP initialization and `tools/list` when available: **29 tools** by
-  default, **45** with sending, **31** with pinning, and **47** with sending and
-  pinning. The group-upgrades opt-in adds two tools, for **49** with all opt-ins.
+- Perform MCP initialization and `tools/list` when available: **39 tools** by
+  default, **58** with sending, **41** with pinning, and **60** with sending and
+  pinning. The group-upgrades opt-in adds two tools, for **62** with all opt-ins.
   MCP discovery can verify the connection without reading messages.
 - Check `doctor --connect` after login. Do not run old TDLib against a database
   already upgraded by a newer version. Active service operations must finish

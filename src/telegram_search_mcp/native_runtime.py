@@ -14,8 +14,8 @@ import sys
 import tempfile
 import threading
 
-VERSION = "1.8.67"
-COMMIT = "d1085f9cebc5a62379991ae1652673954f229c1f"
+VERSION = "1.8.73"
+COMMIT = "61f2c63ee8aa0020f00d1d937b3eefb47a466767"
 IS_WINDOWS = sys.platform == "win32"
 _dll_directories: dict[Path, object] = {}
 _dll_directory_lock = threading.Lock()

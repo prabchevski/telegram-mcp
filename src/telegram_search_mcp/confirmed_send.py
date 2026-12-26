@@ -71,6 +71,10 @@ def preview(draft: OutgoingResult, kind: str, russian: bool) -> dict[str, str]:
         lines.append(label("Topic ID ", "Тема ID ") + str(draft.topic_id))
     if draft.reply_to_message_id is not None:
         lines.append(label("Reply to ID ", "Ответ на ID ") + str(draft.reply_to_message_id))
+    if draft.silent:
+        lines.append(label("Silent delivery", "Без звука"))
+    if draft.reply_quote:
+        lines.append(label("Quote: ", "Цитата: ") + _plain(draft.reply_quote))
     if draft.file_name is not None:
         lines.append(label("Attachment ", "Вложение ") + _plain(draft.file_name))
         lines.append(f"{draft.file_size} bytes · SHA-256 {draft.file_sha256}")
@@ -105,6 +109,8 @@ async def ask_mac(info: dict[str, str]) -> bool:
 
 
 def create_companion(backend: TelegramBackend, *, russian: bool = False) -> MCPServer:
+    from .tool_errors import diagnostic_backend
+    backend = diagnostic_backend(backend)
     server = MCPServer("telegram-confirmed", instructions=(
         "Use these tools for owner-requested sends in Codex Full Access. The user must "
         "review and click Send once locally. Never interact with that dialog yourself. "
@@ -138,6 +144,7 @@ def create_companion(backend: TelegramBackend, *, russian: bool = False) -> MCPS
         reply_to_message_id: NativeMessageId | None = None,
         topic_id: Annotated[int | None, Field(ge=1, lt=2**31)] = None,
         schedule_at: Annotated[str | None, Field(max_length=40)] = None,
+        reply_quote: Annotated[str | None, Field(max_length=1024)] = None, silent: bool = False,
     ) -> OutgoingResult:
         """Full Access: prepare text or a file and ask the owner in macOS before sending.
 
@@ -147,7 +154,7 @@ def create_companion(backend: TelegramBackend, *, russian: bool = False) -> MCPS
         check_enabled()
         result = await backend.prepare_message(draft_id=draft_id, recipient=recipient, text=text,
             file_path=file_path, reply_to_message_id=reply_to_message_id, topic_id=topic_id,
-            schedule_at=schedule_at)
+            schedule_at=schedule_at, reply_quote=reply_quote, silent=silent)
         return await dispatch(draft_id, OutgoingResult.model_validate(result),
                               "Сообщение" if russian else "Message")
 

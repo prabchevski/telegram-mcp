@@ -1,16 +1,16 @@
 [project]
 name = "telegram-search-mcp"
-version = "0.21.0"
+version = "0.22.0"
 description = "Local Telegram MCP for Codex on macOS and Windows, Gemini CLI on macOS, and ChatGPT Work on Windows"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.15"
 dependencies = [
-  "mcp==2.0.0",
+  "mcp==2.4.1",
   "qrcode==8.2",
   "pywin32==311 ; sys_platform == 'win32'",
-  "tdjson==1.8.67 ; platform_machine == 'arm64' or sys_platform != 'darwin'",
+  "tdjson==1.8.73 ; platform_machine == 'arm64' or sys_platform != 'darwin'",
 ]
 
 [project.scripts]

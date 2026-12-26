@@ -494,16 +494,8 @@ async def test_two_actual_mcp_stdio_processes_share_service_and_can_exit(private
             clients = [await stack.enter_async_context(Client(stdio_client(StdioServerParameters(
                 command=sys.executable, args=[helper, "mcp", str(private_paths.directory)])))) for _ in range(2)]
             for client in clients:
-                assert {tool.name for tool in (await client.list_tools()).tools} == {
-                    "telegram_search_messages", "telegram_search_public_posts", "telegram_get_public_search_quota", "telegram_get_message", "telegram_get_context", "telegram_get_media", "telegram_list_voice_messages", "telegram_transcribe_voice",
-                    "telegram_list_chats", "telegram_get_chat_history", "telegram_search_chat_messages",
-                    "telegram_download_file", "telegram_get_message_thread", "telegram_get_chat_draft", "telegram_get_scheduled_messages",
-                    "telegram_get_me", "telegram_get_pin_info", "telegram_get_pin_status", "telegram_get_group_upgrade_status",
-                    "telegram_react_to_message", "telegram_get_reaction_status", "telegram_get_poll",
-                    "telegram_resolve_message_link", "telegram_get_message_link",
-                    "telegram_list_chat_folders", "telegram_list_forum_topics",
-                    "telegram_list_chat_members", "telegram_get_chat_changes",
-                    "telegram_get_scheduled_message_change_status"}
+                from telegram_search_mcp.tool_catalog import advertised_tools
+                assert {tool.name for tool in (await client.list_tools()).tools} == set(advertised_tools())
             assert not private_paths.socket.exists(), "MCP initialization must stay lazy"
             replies = await asyncio.gather(*(client.call_tool("telegram_get_message", {"chat_id": 1, "message_id": i + 1})
                 for i, client in enumerate(clients * 3)))

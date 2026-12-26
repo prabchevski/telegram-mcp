@@ -156,6 +156,16 @@ async def main():
             'telegram_list_chat_folders', 'telegram_list_forum_topics',
             'telegram_list_chat_members', 'telegram_get_chat_changes',
             'telegram_get_scheduled_message_change_status',
+            'telegram_get_message_engagement',
+            'telegram_list_saved_topics',
+            'telegram_get_saved_topic_history',
+            'telegram_get_chat_event_log',
+            'telegram_get_chat_message_counts',
+            'telegram_get_newsfeed',
+            'telegram_get_speech_recognition_languages',
+            'telegram_transcribe_file',
+            'telegram_get_checklist',
+            'telegram_get_checklist_edit_status',
         }
         sending = sys.argv[2] in {'sending', 'both', 'all'}
         pinning = sys.argv[2] in {'pinning', 'both', 'all', 'pinning-groups'}
@@ -168,15 +178,16 @@ async def main():
                 'telegram_prepare_scheduled_message_change', 'telegram_apply_scheduled_message_change',
                 'telegram_prepare_poll', 'telegram_prepare_poll_edit',
                 'telegram_apply_poll_edit', 'telegram_get_poll_edit_status',
+                'telegram_prepare_checklist', 'telegram_prepare_checklist_edit', 'telegram_apply_checklist_edit',
             })
         if pinning:
             expected.update({'telegram_pin_message', 'telegram_unpin_message'})
         if groups:
             expected.update({'telegram_prepare_group_upgrade', 'telegram_upgrade_group'})
         assert {tool.name for tool in result.tools} == expected
-        assert len(result.tools) == 29 + (16 if sending else 0) + (2 if pinning else 0) + (2 if groups else 0)
+        assert len(result.tools) == 39 + (19 if sending else 0) + (2 if pinning else 0) + (2 if groups else 0)
         writes = {
-            'telegram_prepare_poll', 'telegram_prepare_poll_edit', 'telegram_apply_poll_edit',
+            'telegram_transcribe_file', 'telegram_prepare_checklist', 'telegram_prepare_checklist_edit', 'telegram_apply_checklist_edit', 'telegram_prepare_poll', 'telegram_prepare_poll_edit', 'telegram_apply_poll_edit',
             'telegram_react_to_message',
             'telegram_prepare_message', 'telegram_send_message',
             'telegram_transcribe_voice', 'telegram_download_file', 'telegram_get_chat_changes',
@@ -190,7 +201,7 @@ async def main():
         for tool in result.tools:
             assert tool.annotations is not None
             assert tool.annotations.read_only_hint is (tool.name not in writes)
-            assert tool.annotations.destructive_hint is (tool.name in {'telegram_apply_poll_edit', 'telegram_set_chat_draft', 'telegram_edit_message', 'telegram_unpin_message', 'telegram_upgrade_group', 'telegram_apply_scheduled_message_change', 'telegram_get_chat_changes'})
+            assert tool.annotations.destructive_hint is (tool.name in {'telegram_apply_checklist_edit', 'telegram_apply_poll_edit', 'telegram_set_chat_draft', 'telegram_edit_message', 'telegram_unpin_message', 'telegram_upgrade_group', 'telegram_apply_scheduled_message_change', 'telegram_get_chat_changes'})
             if tool.name == 'telegram_search_public_posts':
                 assert tool.annotations.idempotent_hint is False
                 properties = tool.input_schema['properties']

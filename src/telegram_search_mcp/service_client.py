@@ -73,6 +73,7 @@ def _raise_remote(error: Any, operation: str = "service") -> None:
     # sanitize its error locally (including the old unconditional draft hint).
     if not is_diagnostic(message, operation):
         exception = type(exception)(error_result(exception, operation)["message"])
+    exception._telegram_diagnostic = operation
     raise exception
 
 

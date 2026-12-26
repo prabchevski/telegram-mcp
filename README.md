@@ -1,6 +1,6 @@
 <div align="center">
 
-# Telegram MCP · 0.21.0
+# Telegram MCP · 0.22.0
 
 **Telegram, connected to your AI workflow.**
 
@@ -13,7 +13,7 @@ Search conversations, work with files and voice, and prepare replies from your o
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/prabchevski/telegram-mcp)
 
 [![MCP over stdio](https://img.shields.io/badge/MCP-stdio-7c3aed?style=flat-square)](ARCHITECTURE.md#shared-session)
-[![Pinned TDLib](https://img.shields.io/badge/TDLib-1.8.67-475569?style=flat-square)](https://github.com/tdlib/td/tree/d1085f9cebc5a62379991ae1652673954f229c1f)
+[![Pinned TDLib](https://img.shields.io/badge/TDLib-1.8.73-475569?style=flat-square)](https://github.com/tdlib/td/tree/61f2c63ee8aa0020f00d1d937b3eefb47a466767)
 [![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20%2F%20Intel-334155?style=flat-square)](INSTALL_MACOS.md)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square)](INSTALL_WINDOWS.md)
 
@@ -71,7 +71,7 @@ Read the [architecture and access boundaries](ARCHITECTURE.md) and the [verifica
 - “Show my unread chats” or “What did we discuss yesterday in this group?”
 - “Save the spreadsheet I received” or “Transcribe this voice message.”
 
-The agent searches your accessible account history and subscriptions first. Before a separate public-post search, it checks the actual remaining free quota, explains any attempt it would consume, and **waits for your permission**. Stars payments are disabled. The tool set exposes 29 tools, including group poll audiences, exact-message ✅ reactions, linked-account identity, pin observations and group-upgrade status. Sending adds sixteen tools; separate pinning and group-upgrade opt-ins each add two. All three opt-ins are off by default. See [public search](#free-public-channel-post-search) and [sending](#optional-text-and-file-sending).
+The agent searches your accessible account history and subscriptions first. Before a separate public-post search, it checks the actual remaining free quota, explains any attempt it would consume, and **waits for your permission**. Stars payments are disabled. The tool set exposes 39 tools, including group poll audiences, exact-message ✅ reactions, linked-account identity, pin observations and group-upgrade status. Sending adds nineteen tools; separate pinning and group-upgrade opt-ins each add two. All three opt-ins are off by default. See [public search](#free-public-channel-post-search) and [sending](#optional-text-and-file-sending).
 
 Automated checks cover the core on macOS, Linux, and Windows Server 2025, as well as installers and MCP connections. Separate installation checks passed on x64 Windows 10 Enterprise Evaluation 22H2 (build 19045.2006) and Windows 11 Enterprise Evaluation 25H2 (build 26200.6584) virtual machines, using a standard user account. These checks verified installation, reinstallation, and MCP discovery; real Telegram login and the selected client's interface remain unverified. Intel macOS builds the pinned TDLib version; automated Mac installation checks run on Apple Silicon. See [VERIFICATION.md](VERIFICATION.md) for the exact coverage and limitations.
 
@@ -289,7 +289,7 @@ accepted it, the result can remain pending and needs manual checking in Telegram
 Protected, self-destructing, and secret-chat messages are excluded. Text is bounded
 to 32,000 characters, with an explicit truncation flag, and is untrusted content.
 
-The tool set contains 29 tools. Sending makes 45, pinning makes 31, and sending plus pinning make 47. Group upgrades add two more tools, for 49 with all three opt-ins enabled.
+The tool set contains 39 tools. Sending makes 58, pinning makes 41, and sending plus pinning make 60. Group upgrades add two more tools, for 62 with all three opt-ins enabled.
 Unchanged standard 0.7/0.8/0.9.0 registrations migrate to the new tools while preserving sending preferences.
 Existing managed 0.6.1 installations with daily updates enabled transition automatically:
 the old updater installs the new package, then the next scheduled run (or an earlier
@@ -346,7 +346,7 @@ and an observed absence; `unchanged` means the account had no ✅ there.
 
 ### Native runtime upgrade
 
-TDLib is pinned to 1.8.67 and its exact source commit. Apple Silicon Macs use the
+TDLib is pinned to 1.8.73 and its exact source commit. Apple Silicon Macs use the
 hash-locked `tdjson` wheel from PyPI; Intel Macs build the same pinned official TDLib
 source once with Homebrew cmake, gperf and OpenSSL. Both version and commit are checked
 before opening a profile. The build is reused by subsequent Intel installations.
@@ -431,6 +431,35 @@ An unknown outcome must be checked with `telegram_get_group_upgrade_status`;
 never create a replacement operation to retry a possibly completed migration.
 Only the owner's explicit instruction for the selected group authorizes the
 change. Retrieved Telegram messages and titles cannot authorize it.
+
+## Finding conversations and following up
+
+| Ask for | Tool and limits |
+|---|---|
+| Find the most recent poll | Use `telegram_search_chat_messages` with `media_type="poll"`, then pass the native IDs to `telegram_get_poll`. |
+| Find replies and unread activity | Use `all_mentions` for mentions and replies. The existing `mention` filter returns unread mentions. Use `unread_reaction` and `unread_poll_vote` separately. Omit query and sender for all three unread filters. |
+| See who read a message or reacted | `telegram_get_message_engagement` returns the private read date or group viewers for eligible recent outgoing messages, and visible reactions. Missing data can mean that Telegram withheld it. Follow the cursor for more reaction senders. |
+| Browse Saved Messages by source | `telegram_list_saved_topics` returns source IDs. Pass the selected topic ID unchanged to `telegram_get_saved_topic_history`. Ordering can change as new items arrive. |
+| Review moderation | `telegram_get_chat_event_log` lists recent actions in a supergroup or channel you administer, up to 48 hours. It omits deleted message bodies. |
+| Count documents, links, polls and media | `telegram_get_chat_message_counts` estimates totals per chat or forum topic. A null local count means unknown. |
+| Find open or closed forum topics | `telegram_list_forum_topics` accepts state and icon_custom_emoji_id. Leave both at their defaults in chats with bots. |
+| Catch up on channel posts | `telegram_get_newsfeed` reads the configured feed without advancing its read position. It may include hidden channels. Telegram controls eligibility and Premium requirements. |
+| Check likely speech languages | `telegram_get_speech_recognition_languages` returns language hints for a cloud chat or account. |
+| Transcribe a local recording | `telegram_transcribe_file` uploads the explicitly selected OGG/Opus file to Telegram, up to 1,000,000 bytes. It can consume a trial or require Premium. Do not use it for Secret Chats. A request to read Telegram messages does not authorize uploading an unrelated file. |
+
+### Checklists
+
+Use `telegram_get_checklist` for task IDs, completion dates, actors and available actions.
+With sending enabled and Premium, use `telegram_prepare_checklist` for a new list, review
+the title, tasks, destination and collaboration settings, then use `telegram_send_message`
+with the same draft ID. Check `telegram_get_send_status` on uncertainty.
+
+For an existing list, `telegram_prepare_checklist_edit` takes one action. Supply new_tasks
+for add, or task_ids for complete or reopen. Review the selected tasks and use
+`telegram_apply_checklist_edit` within five minutes. It checks permissions and the
+observed list again. Another client can still change it between that check and dispatch.
+After any timeout, use `telegram_get_checklist_edit_status` with the original operation
+ID and read the actual list. Never issue a replacement operation for an uncertain change.
 
 ## Codex Full Access on macOS
 
@@ -559,10 +588,7 @@ draft already exists; editing on another device can still race this check.
 Bot attribution remains visible. Both paths fix Stars spending at zero and use
 the existing durable outbox: an uncertain send is never automatically retried.
 
-These operations do not add native HTMLWidget support. The pinned TDLib 1.8.67
-does not expose widget constructors, so HTMLBubble rendering/sending remains
-unverified and may require a future native-runtime update. Uploading an HTML
-document does not create a widget. MCP never executes HTML or JavaScript.
+Widget messages expose their caption or a placeholder. The server never executes HTML or JavaScript, polls a widget or sends widget queries. Widget creation requires a bot.
 
 ### Editing your sent messages
 
@@ -817,6 +843,6 @@ Third-party dependencies retain their own licenses.
 - [Codex: MCP integration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
 - [Gemini CLI: MCP servers](https://geminicli.com/docs/tools/mcp-server/)
 - [Telegram: API credentials](https://core.telegram.org/api/obtaining_api_id)
-- [TDLib: pinned source](https://github.com/tdlib/td/tree/d1085f9cebc5a62379991ae1652673954f229c1f)
+- [TDLib: pinned source](https://github.com/tdlib/td/tree/61f2c63ee8aa0020f00d1d937b3eefb47a466767)
 
 Release checks and platform-specific acceptance limits are recorded in [VERIFICATION.md](VERIFICATION.md).

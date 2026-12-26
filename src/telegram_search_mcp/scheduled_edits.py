@@ -1,4 +1,4 @@
-"""Reviewed changes to one persistent entry in TDLib 1.8.67's scheduled queue.
+"""Reviewed changes to one persistent entry in TDLib 1.8.73's scheduled queue.
 
 TDLib exposes no conditional mutation or forced fresh queue read. The final
 queue check catches observed changes. Cancellation dispatches only a server

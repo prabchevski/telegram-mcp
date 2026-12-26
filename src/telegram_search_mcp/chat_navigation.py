@@ -41,6 +41,8 @@ class ListChatFoldersRequest(Request):
 
 
 class ListForumTopicsRequest(Request):
+    state: Literal["all", "open", "closed"] = "all"
+    icon_custom_emoji_id: str | None = Field(default=None, pattern=r"^-?[1-9][0-9]{0,18}$")
     chat_id: ChatId
     query: str = Field(default="", max_length=200)
     unread_only: bool = Field(default=False, description="Include topics with unread messages, mentions, reactions or poll votes.")
@@ -354,7 +356,15 @@ def list_forum_topics(session, request: ListForumTopicsRequest) -> dict:
     digest = fingerprint(params, session.user_id)
     offset = _forum_cursor(request.cursor, digest)
     unavailable = "Telegram forum topics are unavailable in this chat"
-    _cloud_chat(session, request.chat_id, unavailable)
+    chat = _cloud_chat(session, request.chat_id, unavailable)
+    extra = {}
+    if request.state != "all" or request.icon_custom_emoji_id:
+        if chat["type"]["@type"] != "chatTypeSupergroup":
+            raise ValueError("Topic state and icon filters require a forum group")
+        if not -(2**63) <= int(request.icon_custom_emoji_id or 0) < 2**63:
+            raise ValueError("Invalid custom emoji ID")
+        extra = dict(exclude_open=request.state == "closed", exclude_closed=request.state == "open",
+                     icon_custom_emoji_id=request.icon_custom_emoji_id or "0")
     items, seen_ids, seen_offsets = [], set(), {offset}
     scanned, total = 0, None
     for _ in range(5):
@@ -362,7 +372,7 @@ def list_forum_topics(session, request: ListForumTopicsRequest) -> dict:
         try:
             page = session.request({
                 "@type": "getForumTopics", "chat_id": request.chat_id, "query": params["query"],
-                **dict(zip(_OFFSET_NAMES, offset)), "limit": limit,
+                **dict(zip(_OFFSET_NAMES, offset)), "limit": limit, **extra,
             })
         except TdlibError as exc:
             if exc.code in (400, 403, 404):

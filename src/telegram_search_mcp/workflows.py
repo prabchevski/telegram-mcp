@@ -1,6 +1,21 @@
 """Explicit additional operations shared by the MCP proxy and local service."""
 # Keep this module stdlib-only: the installer imports service/wire before dependencies exist.
-WORKFLOW_OPERATIONS = frozenset({"list_chats", "get_chat_history", "search_chat_messages",
+INSIGHT_OPERATIONS = frozenset({
+    "get_message_engagement",
+    "list_saved_topics",
+    "get_saved_topic_history",
+    "get_chat_event_log",
+    "get_chat_message_counts",
+    "get_newsfeed",
+    "get_speech_recognition_languages",
+    "transcribe_file",
+    "get_checklist",
+    "get_checklist_edit_status",
+    "prepare_checklist",
+    "prepare_checklist_edit",
+    "apply_checklist_edit",
+})
+WORKFLOW_OPERATIONS = INSIGHT_OPERATIONS | frozenset({"list_chats", "get_chat_history", "search_chat_messages",
     "get_message_thread", "get_scheduled_messages", "download_file", "get_chat_draft", "set_chat_draft",
     "prepare_message_edit", "edit_message", "get_edit_status",
     "get_me", "get_pin_info", "pin_message", "unpin_message", "get_pin_status",
@@ -29,7 +44,10 @@ def contracts():
     from .chat_navigation import NAVIGATION_REQUESTS, NAVIGATION_RESULTS
     from .scheduled_edits import PrepareScheduledEditRequest, ScheduledEditRequest, ScheduledEditResult
     from .poll_writes import PreparePollRequest, PreparedPollResult, PreparePollEditRequest, PollEditRequest, PollEditResult
-    return ({**REQUESTS, **NAVIGATION_REQUESTS,
+    from .insight_contracts import OPERATIONS
+    extra = {key: pair[0] for key, pair in OPERATIONS.items()}
+    results = {key: pair[1] for key, pair in OPERATIONS.items()}
+    return ({**extra, **REQUESTS, **NAVIGATION_REQUESTS,
              "get_poll": PollRequest, "list_chat_members": ListChatMembersRequest,
              "get_chat_changes": ChatChangesRequest,
              "prepare_poll": PreparePollRequest, "prepare_poll_edit": PreparePollEditRequest,
@@ -46,7 +64,7 @@ def contracts():
              "prepare_group_upgrade": PrepareGroupUpgradeRequest,
              "upgrade_group": GroupUpgradeRequest, "get_group_upgrade_status": GroupUpgradeRequest,
              "react_to_message": ReactionRequest, "get_reaction_status": ReactionStatusRequest},
-            {**RESULTS, **NAVIGATION_RESULTS,
+            {**results, **RESULTS, **NAVIGATION_RESULTS,
              "get_poll": PollResult, "list_chat_members": ListChatMembersResult,
              "get_chat_changes": ChatChangesResult,
              "prepare_poll": PreparedPollResult, "prepare_poll_edit": PollEditResult,
@@ -65,7 +83,8 @@ def contracts():
              "react_to_message": ReactionResult, "get_reaction_status": ReactionResult})
 
 
-WRITE_OPERATIONS = frozenset({"set_chat_draft", "prepare_message_edit", "edit_message",
+WRITE_OPERATIONS = frozenset({"prepare_checklist", "prepare_checklist_edit", "apply_checklist_edit",
+    "set_chat_draft", "prepare_message_edit", "edit_message",
     "get_inline_bot_results", "prepare_forward", "prepare_inline_message",
     "prepare_scheduled_message_change", "apply_scheduled_message_change",
     "prepare_poll", "prepare_poll_edit", "apply_poll_edit"})
@@ -74,6 +93,45 @@ GROUP_UPGRADE_OPERATIONS = frozenset({"prepare_group_upgrade", "upgrade_group"})
 
 
 class WorkflowMethods:
+    async def get_message_engagement(self, **params) -> dict:
+        return await self._workflow("get_message_engagement", params)
+
+    async def list_saved_topics(self, **params) -> dict:
+        return await self._workflow("list_saved_topics", params)
+
+    async def get_saved_topic_history(self, **params) -> dict:
+        return await self._workflow("get_saved_topic_history", params)
+
+    async def get_chat_event_log(self, **params) -> dict:
+        return await self._workflow("get_chat_event_log", params)
+
+    async def get_chat_message_counts(self, **params) -> dict:
+        return await self._workflow("get_chat_message_counts", params)
+
+    async def get_newsfeed(self, **params) -> dict:
+        return await self._workflow("get_newsfeed", params)
+
+    async def get_speech_recognition_languages(self, **params) -> dict:
+        return await self._workflow("get_speech_recognition_languages", params)
+
+    async def transcribe_file(self, **params) -> dict:
+        return await self._workflow("transcribe_file", params)
+
+    async def get_checklist(self, **params) -> dict:
+        return await self._workflow("get_checklist", params)
+
+    async def get_checklist_edit_status(self, **params) -> dict:
+        return await self._workflow("get_checklist_edit_status", params)
+
+    async def prepare_checklist(self, **params) -> dict:
+        return await self._workflow("prepare_checklist", params)
+
+    async def prepare_checklist_edit(self, **params) -> dict:
+        return await self._workflow("prepare_checklist_edit", params)
+
+    async def apply_checklist_edit(self, **params) -> dict:
+        return await self._workflow("apply_checklist_edit", params)
+
     async def react_to_message(self, **params) -> dict:
         return await self._workflow("react_to_message", params)
 
@@ -195,6 +253,9 @@ def execute(backend, session, operation, params):
     from .chat_drafts import current, result, set_draft
     requests, _ = contracts()
     request = requests[operation].model_validate(params)
+    if operation in INSIGHT_OPERATIONS:
+        from .insight_contracts import dispatch
+        return dispatch(backend, session, operation, request).model_dump(mode="json")
     if operation in {"react_to_message", "get_reaction_status"}:
         from .paths import profile_root
         from .reactions import MessageReactions

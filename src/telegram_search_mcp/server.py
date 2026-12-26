@@ -71,6 +71,8 @@ def create_server(backend: TelegramBackend, *, enable_sending: bool = False,
                   enable_pinning: bool = False, enable_group_upgrades: bool = False) -> MCPServer:
     """Expose Telegram reads, native speech recognition and optional sending."""
 
+    from .tool_errors import diagnostic_backend
+    backend = diagnostic_backend(backend)
     mcp = MCPServer(
         "telegram-search",
         title="Unofficial Telegram MCP",
@@ -428,11 +430,11 @@ def create_server(backend: TelegramBackend, *, enable_sending: bool = False,
         async def telegram_send_message(
             draft_id: Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")],
         ) -> OutgoingResult:
-            """Send the reviewed text/file, forward or inline result to its pinned recipient once.
+            """Send the reviewed message, poll, checklist, forward or inline result to its pinned recipient once.
 
             Call only after checking the preparation result against the user's explicit
             sending instruction, including recipient and selected content. Text/file and
-            poll and forward drafts expire after 24h; inline results have a shorter local lifetime
+            poll, checklist and forward drafts expire after 24h; inline results have a shorter local lifetime
             and Telegram may expire them sooner. Inline send refuses an existing chat draft.
             Reusing draft_id cannot send a second copy. Only status=sent confirms Telegram
             accepted it; scheduled means queued by Telegram, not delivered. This does not mean the recipient read it. On pending, unknown,
@@ -467,6 +469,8 @@ def create_server(backend: TelegramBackend, *, enable_sending: bool = False,
     register_reactions(mcp, backend)
     from .group_upgrade_tools import register as register_group_upgrades
     register_group_upgrades(mcp, backend, enable_group_upgrades=enable_group_upgrades)
+    from .insight_tools import register as register_insights
+    register_insights(mcp, backend, enable_sending=enable_sending)
     return mcp
 
 

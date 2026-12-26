@@ -157,7 +157,8 @@ class Outbox:
 
     def prepare(self, session: Any, *, draft_id: str, recipient: str, text: str, file_path: str | None,
                 reply_to_message_id: int | None = None, topic_id: int | None = None, schedule_at: str | None = None,
-                reply_quote: str | None = None, silent: bool = False, _spec: dict | None = None, _relay: dict | None = None, _poll: dict | None = None) -> dict:
+                reply_quote: str | None = None, silent: bool = False, _spec: dict | None = None, _relay: dict | None = None, _poll: dict | None = None,
+                _checklist: dict | None = None) -> dict:
         valid_id(draft_id)
         validate_content(text, file_path)
         from .navigation import timestamp
@@ -182,6 +183,13 @@ class Outbox:
                     (reply_to_message_id, topic_id, schedule_at)):
                 raise ValueError("Invalid internal relay draft")
             spec = _spec
+        checklist = None
+        if _checklist is not None:
+            from .checklists import ChecklistDraft
+            checklist = ChecklistDraft.model_validate(_checklist)
+            if _relay or _poll or file_path or text != checklist.title:
+                raise ValueError("Invalid checklist draft")
+            spec = {"chat_id": int(recipient), "checklist": checklist.model_dump()}
         poll = None
         if _poll is not None:
             from .poll_writes import PollDraft
@@ -199,6 +207,8 @@ class Outbox:
         # lock across RPCs: an unrelated send update must not block their responses.
         _validate_schedule(scheduled_at)
         chat = resolve_recipient(session, recipient)
+        if checklist is not None:
+            checklist.check(session, chat, spec["chat_id"])
         if poll is not None:
             from .poll_writes import validate_poll_target
             validate_poll_target(session, chat, spec["chat_id"], poll)
@@ -238,6 +248,8 @@ class Outbox:
                          "error_code": None, "error_message": None}
                 if _relay is not None:
                     value["relay"] = _relay
+                if checklist is not None:
+                    value["checklist"] = checklist.model_dump()
                 if poll is not None:
                     value["poll"] = poll.model_dump()
                 if file_path is not None:
@@ -331,6 +343,14 @@ class Outbox:
         if value.get("relay"):
             from .relaying import dispatch_payload
             relay_payload = dispatch_payload(session, value)
+        native_checklist = None
+        if "checklist" in value or "checklist" in value["spec"]:
+            from .checklists import ChecklistDraft
+            checklist = ChecklistDraft.model_validate(value["checklist"])
+            if value["spec"] != {"chat_id": value["chat_id"], "checklist": checklist.model_dump()}:
+                raise ValueError("Checklist draft changed")
+            checklist.check(session, session.get_chat(value["chat_id"]), value["chat_id"])
+            native_checklist = checklist.content()
         native_poll = None
         if value.get("poll"):
             from .poll_writes import PollDraft, poll_content, validate_poll_target
@@ -353,11 +373,13 @@ class Outbox:
                 _assert_private_file(path)
                 if path.stat().st_size != value["file_size"] or hashlib.sha256(path.read_bytes()).hexdigest() != value["file_sha256"]:
                     raise ValueError("Prepared attachment changed; prepare a new reviewed draft")
-                # TDLib 1.8.67: inputMessageDocument.document is inputDocument,
+                # TDLib 1.8.73: inputMessageDocument.document is inputDocument,
                 # whose document field is the InputFile (not an InputFile here).
                 content = {"@type": "inputMessageDocument", "document": {
                     "@type": "inputDocument", "document": {"@type": "inputFileLocal", "path": str(path)},
                     "thumbnail": None, "disable_content_type_detection": True}, "caption": content["text"]}
+            if native_checklist is not None:
+                content = native_checklist
             if native_poll is not None:
                 content = native_poll
             value.update(status="unknown", detail="Dispatch may have started; do not resend with a new draft ID")
@@ -387,6 +409,7 @@ class Outbox:
         with self.lock:
             if (message.get("@type") != "message" or message.get("chat_id") != value["chat_id"]
                     or not message.get("is_outgoing")
+                    or (native_checklist is not None and (message.get("content") or {}).get("@type") != "messageChecklist")
                     or (native_poll is not None and (message.get("content") or {}).get("@type") != "messagePoll")):
                 return self.public(value)
             state = (message.get("sending_state") or {}).get("@type")
